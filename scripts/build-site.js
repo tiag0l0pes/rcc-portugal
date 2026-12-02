@@ -111,6 +111,11 @@ function main() {
     copyDirRecursive(iconsSrc, path.join(OUT_DIR, 'icons'));
   }
 
+  var vendorSrc = path.join(ROOT, 'vendor');
+  if (fs.existsSync(vendorSrc)) {
+    copyDirRecursive(vendorSrc, path.join(OUT_DIR, 'vendor'));
+  }
+
   var cifras = buildCifrasJson();
   var json = JSON.stringify(cifras, null, 2);
   fs.writeFileSync(path.join(OUT_DIR, 'cifras.json'), json, 'utf8');

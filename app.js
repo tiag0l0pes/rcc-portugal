@@ -3,12 +3,16 @@
 
   /* —— Constantes —— */
   var STORAGE_CIFRAS = 'cifras_data_v1';
+  var STORAGE_LOCAL_CIFRAS = 'cifras_local_v1';
   var STORAGE_SYNC_AT = 'cifras_sync_at_v1';
   var STORAGE_THEME = 'cifras_theme_v1';
   var STORAGE_TRANSPOSE = 'cifras_transpose_v1';
   var STORAGE_FONT = 'cifras_font_v1';
   var STORAGE_COLUMNS = 'cifras_columns_v1';
   var CIFRAS_URL = './cifras.json';
+  var TESSERACT_SCRIPT = './vendor/tesseract/tesseract.min.js';
+  var OCR_LANG = 'por';
+  var OCR_MAX_SIDE = 1600;
   var FONT_MIN = 12;
   var FONT_MAX = 32;
   var FONT_STEP = 2;
@@ -44,6 +48,8 @@
 
   /* —— Estado —— */
   var state = {
+    repoCifras: [],
+    localCifras: [],
     cifras: [],
     syncAt: null,
     theme: 'dark',
@@ -53,8 +59,12 @@
     fontSize: FONT_DEFAULT,
     twoColumns: false,
     searchQuery: '',
-    transposeMap: {}
+    transposeMap: {},
+    ocrBusy: false
   };
+
+  var tesseractLoadPromise = null;
+  var activeOcrWorker = null;
 
   /* —— DOM —— */
   var el = {};
@@ -66,7 +76,9 @@
     el.syncStatus = document.getElementById('sync-status');
     el.listToolbar = document.getElementById('list-toolbar');
     el.songToolbar = document.getElementById('song-toolbar');
+    el.importToolbar = document.getElementById('import-toolbar');
     el.searchInput = document.getElementById('search-input');
+    el.btnImport = document.getElementById('btn-import');
     el.btnBack = document.getElementById('btn-back');
     el.songTitleBar = document.getElementById('song-title');
     el.btnDownFull = document.getElementById('btn-down-full');
@@ -81,12 +93,29 @@
     el.appMain = document.getElementById('app-main');
     el.viewList = document.getElementById('view-list');
     el.viewSong = document.getElementById('view-song');
+    el.viewImport = document.getElementById('view-import');
     el.songList = document.getElementById('song-list');
     el.emptyList = document.getElementById('empty-list');
     el.songMeta = document.getElementById('song-meta');
+    el.songLocalActions = document.getElementById('song-local-actions');
+    el.btnExportTxt = document.getElementById('btn-export-txt');
+    el.btnDownloadTxt = document.getElementById('btn-download-txt');
+    el.btnDeleteLocal = document.getElementById('btn-delete-local');
     el.songBodyWrap = document.getElementById('song-body-wrap');
     el.songBody = document.getElementById('song-body');
     el.songBodyCol2 = document.getElementById('song-body-col2');
+    el.btnImportBack = document.getElementById('btn-import-back');
+    el.btnPickImage = document.getElementById('btn-pick-image');
+    el.importFile = document.getElementById('import-file');
+    el.importPreviewWrap = document.getElementById('import-preview-wrap');
+    el.importPreview = document.getElementById('import-preview');
+    el.importStatus = document.getElementById('import-status');
+    el.importArtist = document.getElementById('import-artist');
+    el.importTitle = document.getElementById('import-title');
+    el.importContent = document.getElementById('import-content');
+    el.btnImportCancel = document.getElementById('btn-import-cancel');
+    el.btnImportCopy = document.getElementById('btn-import-copy');
+    el.btnImportSave = document.getElementById('btn-import-save');
   }
 
   function updateSongLayoutClass() {
@@ -156,17 +185,21 @@
   }
 
   function updateSyncStatus() {
-    var count = state.cifras.length;
+    var repoCount = state.repoCifras.length;
+    var localCount = state.localCifras.length;
+    var localPart = localCount > 0 ? ' + ' + localCount + ' locais' : '';
     if (state.syncAt) {
-      el.syncStatus.textContent = 'Guardadas ' + count + ' cifras offline em ' + formatDateTime(state.syncAt);
-    } else if (count > 0) {
-      el.syncStatus.textContent = count + ' cifras em memória (ainda sem sincronização registada)';
+      el.syncStatus.textContent = 'Guardadas ' + repoCount + ' do repo' + localPart +
+        ' offline em ' + formatDateTime(state.syncAt);
+    } else if (repoCount > 0 || localCount > 0) {
+      el.syncStatus.textContent = repoCount + ' do repo' + localPart +
+        ' em memória (ainda sem sincronização registada)';
     } else {
       el.syncStatus.textContent = 'Sem cifras offline. Carrega "Sincronizar Offline".';
     }
   }
 
-  /* —— Persistência de cifras —— */
+  /* —— Persistência de cifras (repo) —— */
   function saveCifrasToStorage(cifras, syncAt) {
     storageSet(STORAGE_CIFRAS, JSON.stringify(cifras));
     storageSet(STORAGE_SYNC_AT, syncAt);
@@ -187,6 +220,72 @@
     } catch (e) {
       return { cifras: [], syncAt: null };
     }
+  }
+
+  /* —— Persistência de cifras locais (import OCR) —— */
+  function loadLocalCifras() {
+    var raw = storageGet(STORAGE_LOCAL_CIFRAS);
+    if (!raw) {
+      return [];
+    }
+    try {
+      var parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) {
+        return [];
+      }
+      return parsed;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveLocalCifras(list) {
+    state.localCifras = Array.isArray(list) ? list : [];
+    storageSet(STORAGE_LOCAL_CIFRAS, JSON.stringify(state.localCifras));
+  }
+
+  function sortCifrasInPlace(list) {
+    list.sort(function (a, b) {
+      var aa = (a.artist || '').toLowerCase();
+      var bb = (b.artist || '').toLowerCase();
+      if (aa < bb) {
+        return -1;
+      }
+      if (aa > bb) {
+        return 1;
+      }
+      var ta = (a.title || '').toLowerCase();
+      var tb = (b.title || '').toLowerCase();
+      if (ta < tb) {
+        return -1;
+      }
+      if (ta > tb) {
+        return 1;
+      }
+      return 0;
+    });
+  }
+
+  function mergeCifras(repo, local) {
+    var result = [];
+    var i;
+    if (Array.isArray(repo)) {
+      for (i = 0; i < repo.length; i++) {
+        result.push(repo[i]);
+      }
+    }
+    if (Array.isArray(local)) {
+      for (i = 0; i < local.length; i++) {
+        result.push(local[i]);
+      }
+    }
+    sortCifrasInPlace(result);
+    return result;
+  }
+
+  function refreshMergedCifras() {
+    state.cifras = mergeCifras(state.repoCifras, state.localCifras);
+    updateSyncStatus();
   }
 
   /* —— Transposição persistente por música —— */
@@ -522,6 +621,10 @@
       .replace(/"/g, '&quot;');
   }
 
+  function isLocalCifra(cifra) {
+    return !!(cifra && (cifra.source === 'local' || (cifra.id && String(cifra.id).indexOf('local-') === 0)));
+  }
+
   function renderList() {
     var items = filteredCifras();
     el.songList.innerHTML = '';
@@ -540,8 +643,11 @@
         btn.type = 'button';
         btn.className = 'song-list-item';
         btn.setAttribute('data-id', cifra.id);
+        var badge = isLocalCifra(cifra)
+          ? '<span class="song-list-badge">local</span>'
+          : '';
         btn.innerHTML =
-          '<span class="song-list-title">' + escapeHtml(cifra.title || cifra.id) + '</span>' +
+          '<span class="song-list-title">' + escapeHtml(cifra.title || cifra.id) + badge + '</span>' +
           '<span class="song-list-artist">' + escapeHtml(cifra.artist || '—') + '</span>';
         btn.addEventListener('click', function () {
           openSong(cifra.id);
@@ -603,6 +709,13 @@
     }
   }
 
+  function updateLocalActionsVisibility(cifra) {
+    if (!el.songLocalActions) {
+      return;
+    }
+    el.songLocalActions.hidden = !(cifra && isLocalCifra(cifra));
+  }
+
   function openSong(id) {
     var cifra = findCifraById(id);
     if (!cifra) {
@@ -614,13 +727,20 @@
 
     el.listToolbar.hidden = true;
     el.songToolbar.hidden = false;
+    if (el.importToolbar) {
+      el.importToolbar.hidden = true;
+    }
     el.viewList.hidden = true;
     el.viewSong.hidden = false;
+    if (el.viewImport) {
+      el.viewImport.hidden = true;
+    }
 
     el.songTitleBar.textContent = cifra.title || id;
     el.songMeta.innerHTML =
       '<h2 class="song-meta-title">' + escapeHtml(cifra.title || id) + '</h2>' +
       '<p class="song-meta-artist">' + escapeHtml(cifra.artist || '') + '</p>';
+    updateLocalActionsVisibility(cifra);
 
     updateTransposeIndicator();
     updateSongLayoutClass();
@@ -633,8 +753,14 @@
     state.currentId = null;
     el.listToolbar.hidden = false;
     el.songToolbar.hidden = true;
+    if (el.importToolbar) {
+      el.importToolbar.hidden = true;
+    }
     el.viewList.hidden = false;
     el.viewSong.hidden = true;
+    if (el.viewImport) {
+      el.viewImport.hidden = true;
+    }
     updateSongLayoutClass();
     renderList();
   }
@@ -666,37 +792,18 @@
   }
 
   /* —— Sincronização —— */
-  function applyCifrasData(cifras, syncAt) {
-    state.cifras = Array.isArray(cifras) ? cifras : [];
+  function applyRepoCifras(cifras, syncAt) {
+    state.repoCifras = Array.isArray(cifras) ? cifras : [];
     state.syncAt = syncAt || null;
-    /* Ordenar por artista, depois título */
-    state.cifras.sort(function (a, b) {
-      var aa = (a.artist || '').toLowerCase();
-      var bb = (b.artist || '').toLowerCase();
-      if (aa < bb) {
-        return -1;
-      }
-      if (aa > bb) {
-        return 1;
-      }
-      var ta = (a.title || '').toLowerCase();
-      var tb = (b.title || '').toLowerCase();
-      if (ta < tb) {
-        return -1;
-      }
-      if (ta > tb) {
-        return 1;
-      }
-      return 0;
-    });
-    updateSyncStatus();
+    refreshMergedCifras();
     if (state.view === 'list') {
       renderList();
-    } else if (state.currentId) {
+    } else if (state.view === 'song' && state.currentId) {
       if (!findCifraById(state.currentId)) {
         showList();
       } else {
         renderSongBody();
+        updateLocalActionsVisibility(findCifraById(state.currentId));
       }
     }
   }
@@ -719,7 +826,7 @@
       .then(function (data) {
         var cifras = Array.isArray(data) ? data : (data && data.cifras ? data.cifras : []);
         saveCifrasToStorage(cifras, syncAt);
-        applyCifrasData(cifras, syncAt);
+        applyRepoCifras(cifras, syncAt);
         el.btnSync.classList.remove('is-busy');
         el.btnSync.textContent = 'Sincronizar Offline';
       })
@@ -727,14 +834,516 @@
         el.btnSync.classList.remove('is-busy');
         el.btnSync.textContent = 'Sincronizar Offline';
         /* Manter dados locais se existirem */
-        if (state.cifras.length > 0) {
-          el.syncStatus.textContent = 'Falha na rede. A usar ' + state.cifras.length +
+        var total = state.cifras.length;
+        if (total > 0) {
+          el.syncStatus.textContent = 'Falha na rede. A usar ' + total +
             ' cifras offline' + (state.syncAt ? ' (de ' + formatDateTime(state.syncAt) + ')' : '') + '.';
         } else {
           el.syncStatus.textContent = 'Não foi possível sincronizar. Verifica a ligação.';
         }
         console.warn('Sync failed:', err);
       });
+  }
+
+  /* —— Slug / ficheiro —— */
+  function slugify(str) {
+    return String(str || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'cifra';
+  }
+
+  function buildFilename(artist, title) {
+    var a = String(artist || '').replace(/^\s+|\s+$/g, '');
+    var t = String(title || '').replace(/^\s+|\s+$/g, '') || 'Sem título';
+    if (a) {
+      return a + ' - ' + t + '.txt';
+    }
+    return t + '.txt';
+  }
+
+  function buildTxtExport(artist, title, content) {
+    var a = String(artist || '').replace(/^\s+|\s+$/g, '');
+    var t = String(title || '').replace(/^\s+|\s+$/g, '') || 'Sem título';
+    var header = a ? (a + ' - ' + t) : t;
+    var body = String(content || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    if (body.indexOf(header) === 0) {
+      return body;
+    }
+    return header + '\n\n' + body.replace(/^\n+/, '');
+  }
+
+  function uniqueLocalId(artist, title) {
+    var base = 'local-' + slugify(artist + '-' + title);
+    var id = base;
+    var n = 2;
+    var exists = function (candidate) {
+      var i;
+      for (i = 0; i < state.localCifras.length; i++) {
+        if (state.localCifras[i].id === candidate) {
+          return true;
+        }
+      }
+      for (i = 0; i < state.repoCifras.length; i++) {
+        if (state.repoCifras[i].id === candidate) {
+          return true;
+        }
+      }
+      return false;
+    };
+    while (exists(id)) {
+      id = base + '-' + n;
+      n += 1;
+    }
+    return id;
+  }
+
+  /* —— Clipboard / download —— */
+  function copyTextFallback(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.left = '0';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    var ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (e) {
+      ok = false;
+    }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function copyTextToClipboard(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      return navigator.clipboard.writeText(text).then(function () {
+        return true;
+      }).catch(function () {
+        return copyTextFallback(text);
+      });
+    }
+    return Promise.resolve(copyTextFallback(text));
+  }
+
+  function downloadTextFile(filename, text) {
+    try {
+      var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = filename || 'cifra.txt';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 250);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function exportCurrentLocalAsTxt(mode) {
+    var cifra = findCifraById(state.currentId);
+    if (!cifra || !isLocalCifra(cifra)) {
+      return;
+    }
+    var text = buildTxtExport(cifra.artist, cifra.title, cifra.content);
+    var filename = cifra.filename || buildFilename(cifra.artist, cifra.title);
+    if (mode === 'download') {
+      if (!downloadTextFile(filename, text)) {
+        copyTextToClipboard(text).then(function (ok) {
+          window.alert(ok
+            ? 'Download indisponível neste Safari. O .txt foi copiado para a área de transferência.'
+            : 'Não foi possível exportar o ficheiro.');
+        });
+      }
+      return;
+    }
+    copyTextToClipboard(text).then(function (ok) {
+      window.alert(ok ? 'Cifra copiada (.txt).' : 'Não foi possível copiar.');
+    });
+  }
+
+  function deleteCurrentLocalCifra() {
+    var cifra = findCifraById(state.currentId);
+    if (!cifra || !isLocalCifra(cifra)) {
+      return;
+    }
+    if (!window.confirm('Apagar a cifra local "' + (cifra.title || cifra.id) + '"?')) {
+      return;
+    }
+    var next = [];
+    var i;
+    for (i = 0; i < state.localCifras.length; i++) {
+      if (state.localCifras[i].id !== cifra.id) {
+        next.push(state.localCifras[i]);
+      }
+    }
+    saveLocalCifras(next);
+    refreshMergedCifras();
+    delete state.transposeMap[cifra.id];
+    saveTransposeMap();
+    showList();
+  }
+
+  /* —— Import / OCR —— */
+  function setImportStatus(msg, isError) {
+    if (!el.importStatus) {
+      return;
+    }
+    el.importStatus.textContent = msg || '';
+    if (isError) {
+      el.importStatus.classList.add('is-error');
+    } else {
+      el.importStatus.classList.remove('is-error');
+    }
+  }
+
+  function resetImportForm() {
+    if (el.importFile) {
+      el.importFile.value = '';
+    }
+    if (el.importPreview) {
+      el.importPreview.removeAttribute('src');
+    }
+    if (el.importPreviewWrap) {
+      el.importPreviewWrap.hidden = true;
+    }
+    if (el.importArtist) {
+      el.importArtist.value = '';
+    }
+    if (el.importTitle) {
+      el.importTitle.value = '';
+    }
+    if (el.importContent) {
+      el.importContent.value = '';
+    }
+    setImportStatus('');
+  }
+
+  function openImportView() {
+    state.view = 'import';
+    state.currentId = null;
+    el.listToolbar.hidden = true;
+    el.songToolbar.hidden = true;
+    if (el.importToolbar) {
+      el.importToolbar.hidden = false;
+    }
+    el.viewList.hidden = true;
+    el.viewSong.hidden = true;
+    if (el.viewImport) {
+      el.viewImport.hidden = false;
+    }
+    updateSongLayoutClass();
+    resetImportForm();
+    setImportStatus('Escolhe uma imagem para começar.');
+    /* Pré-carregar Tesseract em background */
+    loadTesseractScript().catch(function () {
+      /* Mensagem só quando o utilizador tentar OCR */
+    });
+    window.scrollTo(0, 0);
+  }
+
+  function appBaseUrl() {
+    var path = window.location.pathname || '/';
+    if (path.charAt(path.length - 1) !== '/') {
+      path = path.replace(/[^/]+$/, '');
+    }
+    if (!path) {
+      path = '/';
+    }
+    return window.location.origin + path;
+  }
+
+  function tesseractVendorBase() {
+    return appBaseUrl() + 'vendor/tesseract/';
+  }
+
+  function loadTesseractScript() {
+    if (window.Tesseract) {
+      return Promise.resolve(window.Tesseract);
+    }
+    if (tesseractLoadPromise) {
+      return tesseractLoadPromise;
+    }
+    tesseractLoadPromise = new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = TESSERACT_SCRIPT;
+      script.async = true;
+      script.onload = function () {
+        if (window.Tesseract) {
+          resolve(window.Tesseract);
+        } else {
+          tesseractLoadPromise = null;
+          reject(new Error('Tesseract não disponível'));
+        }
+      };
+      script.onerror = function () {
+        tesseractLoadPromise = null;
+        reject(new Error('Falha a carregar o motor OCR'));
+      };
+      document.head.appendChild(script);
+    });
+    return tesseractLoadPromise;
+  }
+
+  function terminateOcrWorker() {
+    if (!activeOcrWorker) {
+      return Promise.resolve();
+    }
+    var worker = activeOcrWorker;
+    activeOcrWorker = null;
+    try {
+      return worker.terminate().catch(function () {
+        return null;
+      });
+    } catch (e) {
+      return Promise.resolve();
+    }
+  }
+
+  function preprocessImageFile(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file) {
+        reject(new Error('Sem ficheiro'));
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var w = img.naturalWidth || img.width;
+          var h = img.naturalHeight || img.height;
+          if (!w || !h) {
+            reject(new Error('Imagem inválida'));
+            return;
+          }
+          var scale = 1;
+          var maxSide = Math.max(w, h);
+          if (maxSide > OCR_MAX_SIDE) {
+            scale = OCR_MAX_SIDE / maxSide;
+          }
+          var cw = Math.max(1, Math.round(w * scale));
+          var ch = Math.max(1, Math.round(h * scale));
+          var canvas = document.createElement('canvas');
+          canvas.width = cw;
+          canvas.height = ch;
+          var ctx = canvas.getContext('2d');
+          if (!ctx) {
+            reject(new Error('Canvas indisponível'));
+            return;
+          }
+          ctx.drawImage(img, 0, 0, cw, ch);
+          try {
+            var imageData = ctx.getImageData(0, 0, cw, ch);
+            var d = imageData.data;
+            var i;
+            for (i = 0; i < d.length; i += 4) {
+              var gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+              var v = (gray - 128) * 1.25 + 128;
+              if (v < 0) {
+                v = 0;
+              }
+              if (v > 255) {
+                v = 255;
+              }
+              d[i] = v;
+              d[i + 1] = v;
+              d[i + 2] = v;
+            }
+            ctx.putImageData(imageData, 0, 0);
+          } catch (e) {
+            /* Continuar com a imagem original se getImageData falhar */
+          }
+          resolve({ canvas: canvas, previewUrl: reader.result });
+        };
+        img.onerror = function () {
+          reject(new Error('Não foi possível ler a imagem'));
+        };
+        img.src = reader.result;
+      };
+      reader.onerror = function () {
+        reject(new Error('Falha a ler o ficheiro'));
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function normalizeOcrText(text) {
+    return String(text || '')
+      .replace(/\r\n/g, '\n')
+      .replace(/\r/g, '\n')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .replace(/^\n+|\n+$/g, '');
+  }
+
+  function guessMetaFromContent(text) {
+    var lines = String(text || '').split('\n');
+    var i;
+    for (i = 0; i < lines.length; i++) {
+      var line = lines[i].replace(/^\s+|\s+$/g, '');
+      if (!line) {
+        continue;
+      }
+      var sep = ' - ';
+      var idx = line.indexOf(sep);
+      if (idx > 0 && idx < line.length - sep.length) {
+        return {
+          artist: line.substring(0, idx).replace(/^\s+|\s+$/g, ''),
+          title: line.substring(idx + sep.length).replace(/^\s+|\s+$/g, '')
+        };
+      }
+      break;
+    }
+    return { artist: '', title: '' };
+  }
+
+  function runOcrOnFile(file) {
+    if (state.ocrBusy) {
+      return;
+    }
+    state.ocrBusy = true;
+    if (el.btnPickImage) {
+      el.btnPickImage.disabled = true;
+    }
+    if (el.btnImportSave) {
+      el.btnImportSave.disabled = true;
+    }
+    setImportStatus('A preparar imagem…');
+
+    preprocessImageFile(file)
+      .then(function (prepared) {
+        if (el.importPreview && prepared.previewUrl) {
+          el.importPreview.src = prepared.previewUrl;
+          el.importPreviewWrap.hidden = false;
+        }
+        setImportStatus('A carregar motor OCR…');
+        return loadTesseractScript().then(function (Tesseract) {
+          return terminateOcrWorker().then(function () {
+            var base = tesseractVendorBase();
+            var worker = Tesseract.createWorker({
+              workerPath: base + 'worker.min.js',
+              langPath: base,
+              corePath: base + 'tesseract-core.wasm.js',
+              workerBlobURL: false,
+              logger: function (m) {
+                if (!m || !m.status) {
+                  return;
+                }
+                var pct = typeof m.progress === 'number'
+                  ? ' (' + Math.round(m.progress * 100) + '%)'
+                  : '';
+                setImportStatus(m.status + pct);
+              }
+            });
+            activeOcrWorker = worker;
+            setImportStatus('A inicializar OCR…');
+            return worker.load()
+              .then(function () {
+                return worker.loadLanguage(OCR_LANG);
+              })
+              .then(function () {
+                return worker.initialize(OCR_LANG);
+              })
+              .then(function () {
+                setImportStatus('A extrair texto…');
+                return worker.recognize(prepared.canvas);
+              })
+              .then(function (result) {
+                var text = normalizeOcrText(result && result.data ? result.data.text : '');
+                el.importContent.value = text;
+                var guess = guessMetaFromContent(text);
+                if (guess.artist && !el.importArtist.value) {
+                  el.importArtist.value = guess.artist;
+                }
+                if (guess.title && !el.importTitle.value) {
+                  el.importTitle.value = guess.title;
+                }
+                setImportStatus(text
+                  ? 'OCR concluído. Revê e corrige o alinhamento antes de guardar.'
+                  : 'OCR sem texto. Podes colar ou escrever a cifra manualmente.');
+                return terminateOcrWorker();
+              });
+          });
+        });
+      })
+      .catch(function (err) {
+        console.warn('OCR failed:', err);
+        setImportStatus(
+          (err && err.message ? err.message : 'Falha no OCR') +
+          '. Podes colar ou escrever a cifra manualmente.',
+          true
+        );
+        return terminateOcrWorker();
+      })
+      .then(function () {
+        state.ocrBusy = false;
+        if (el.btnPickImage) {
+          el.btnPickImage.disabled = false;
+        }
+        if (el.btnImportSave) {
+          el.btnImportSave.disabled = false;
+        }
+      });
+  }
+
+  function saveImportedCifra() {
+    var artist = el.importArtist.value.replace(/^\s+|\s+$/g, '');
+    var title = el.importTitle.value.replace(/^\s+|\s+$/g, '');
+    var content = el.importContent.value.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    if (!title) {
+      setImportStatus('Indica um título antes de guardar.', true);
+      el.importTitle.focus();
+      return;
+    }
+    if (!content.replace(/^\s+|\s+$/g, '')) {
+      setImportStatus('O corpo da cifra está vazio.', true);
+      el.importContent.focus();
+      return;
+    }
+
+    var id = uniqueLocalId(artist, title);
+    var entry = {
+      id: id,
+      artist: artist,
+      title: title,
+      filename: buildFilename(artist, title),
+      content: content,
+      source: 'local',
+      createdAt: new Date().toISOString()
+    };
+
+    var next = state.localCifras.slice();
+    next.push(entry);
+    if (!storageSet(STORAGE_LOCAL_CIFRAS, JSON.stringify(next))) {
+      setImportStatus('Não foi possível guardar (localStorage cheio ou bloqueado).', true);
+      return;
+    }
+    state.localCifras = next;
+    refreshMergedCifras();
+    openSong(id);
+  }
+
+  function copyImportAsTxt() {
+    var artist = el.importArtist.value;
+    var title = el.importTitle.value || 'Sem título';
+    var content = el.importContent.value;
+    var text = buildTxtExport(artist, title, content);
+    copyTextToClipboard(text).then(function (ok) {
+      setImportStatus(ok ? 'Texto .txt copiado.' : 'Não foi possível copiar.', !ok);
+    });
   }
 
   /* —— Service Worker —— */
@@ -777,6 +1386,57 @@
     });
     el.btnColumns.addEventListener('click', toggleTwoColumns);
 
+    if (el.btnImport) {
+      el.btnImport.addEventListener('click', openImportView);
+    }
+    if (el.btnImportBack) {
+      el.btnImportBack.addEventListener('click', function () {
+        terminateOcrWorker();
+        showList();
+      });
+    }
+    if (el.btnImportCancel) {
+      el.btnImportCancel.addEventListener('click', function () {
+        terminateOcrWorker();
+        showList();
+      });
+    }
+    if (el.btnPickImage) {
+      el.btnPickImage.addEventListener('click', function () {
+        if (el.importFile) {
+          el.importFile.click();
+        }
+      });
+    }
+    if (el.importFile) {
+      el.importFile.addEventListener('change', function () {
+        var files = el.importFile.files;
+        if (!files || !files.length) {
+          return;
+        }
+        runOcrOnFile(files[0]);
+      });
+    }
+    if (el.btnImportSave) {
+      el.btnImportSave.addEventListener('click', saveImportedCifra);
+    }
+    if (el.btnImportCopy) {
+      el.btnImportCopy.addEventListener('click', copyImportAsTxt);
+    }
+    if (el.btnExportTxt) {
+      el.btnExportTxt.addEventListener('click', function () {
+        exportCurrentLocalAsTxt('copy');
+      });
+    }
+    if (el.btnDownloadTxt) {
+      el.btnDownloadTxt.addEventListener('click', function () {
+        exportCurrentLocalAsTxt('download');
+      });
+    }
+    if (el.btnDeleteLocal) {
+      el.btnDeleteLocal.addEventListener('click', deleteCurrentLocalCifra);
+    }
+
     var searchTimer = null;
     el.searchInput.addEventListener('input', function () {
       var value = el.searchInput.value;
@@ -803,9 +1463,10 @@
     applyTwoColumns(storageGet(STORAGE_COLUMNS) === '1');
 
     state.transposeMap = loadTransposeMap();
+    state.localCifras = loadLocalCifras();
 
-    var local = loadCifrasFromStorage();
-    applyCifrasData(local.cifras, local.syncAt);
+    var stored = loadCifrasFromStorage();
+    applyRepoCifras(stored.cifras, stored.syncAt);
     showList();
     bindEvents();
     registerServiceWorker();

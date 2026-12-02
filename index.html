@@ -26,8 +26,11 @@
     <p id="sync-status" class="sync-status" aria-live="polite">A carregar…</p>
 
     <div id="list-toolbar" class="list-toolbar">
-      <label class="search-label" for="search-input">Pesquisar</label>
-      <input type="search" id="search-input" class="search-input" placeholder="Título ou artista…" autocomplete="off" enterkeyhint="search">
+      <div class="list-toolbar-row">
+        <label class="search-label" for="search-input">Pesquisar</label>
+        <input type="search" id="search-input" class="search-input" placeholder="Título ou artista…" autocomplete="off" enterkeyhint="search">
+        <button type="button" id="btn-import" class="btn btn-import" title="Extrair cifra de uma imagem">Extrair de imagem</button>
+      </div>
     </div>
 
     <div id="song-toolbar" class="song-toolbar" hidden>
@@ -53,6 +56,13 @@
         </div>
       </div>
     </div>
+
+    <div id="import-toolbar" class="import-toolbar" hidden>
+      <div class="toolbar-row">
+        <button type="button" id="btn-import-back" class="btn btn-back">← Voltar</button>
+        <span class="song-title-bar">Extrair de imagem</span>
+      </div>
+    </div>
   </header>
 
   <main id="app-main" class="app-main">
@@ -63,9 +73,46 @@
 
     <section id="view-song" class="view view-song" hidden>
       <div id="song-meta" class="song-meta"></div>
+      <div id="song-local-actions" class="song-local-actions" hidden>
+        <button type="button" id="btn-export-txt" class="btn btn-compact">Copiar .txt</button>
+        <button type="button" id="btn-download-txt" class="btn btn-compact">Exportar .txt</button>
+        <button type="button" id="btn-delete-local" class="btn btn-compact btn-danger">Apagar local</button>
+      </div>
       <div id="song-body-wrap" class="song-body-wrap">
         <pre id="song-body" class="song-body"></pre>
         <pre id="song-body-col2" class="song-body song-body-col2" hidden></pre>
+      </div>
+    </section>
+
+    <section id="view-import" class="view view-import" hidden>
+      <div class="import-panel">
+        <p class="import-help">Fotografa ou escolhe uma imagem da cifra. O texto é extraído no dispositivo (OCR) e podes corrigir antes de guardar.</p>
+
+        <div class="import-pick-row">
+          <button type="button" id="btn-pick-image" class="btn btn-sync">Escolher / fotografar</button>
+          <input type="file" id="import-file" class="import-file-input" accept="image/*" capture="environment" hidden>
+        </div>
+
+        <div id="import-preview-wrap" class="import-preview-wrap" hidden>
+          <img id="import-preview" class="import-preview" alt="Pré-visualização da imagem">
+        </div>
+
+        <p id="import-status" class="import-status" aria-live="polite"></p>
+
+        <label class="import-field-label" for="import-artist">Artista</label>
+        <input type="text" id="import-artist" class="import-input" autocomplete="off" placeholder="Artista">
+
+        <label class="import-field-label" for="import-title">Título</label>
+        <input type="text" id="import-title" class="import-input" autocomplete="off" placeholder="Título">
+
+        <label class="import-field-label" for="import-content">Cifra</label>
+        <textarea id="import-content" class="import-content" rows="16" spellcheck="false" placeholder="O texto OCR aparece aqui — corrige o alinhamento se necessário…"></textarea>
+
+        <div class="import-actions">
+          <button type="button" id="btn-import-cancel" class="btn">Cancelar</button>
+          <button type="button" id="btn-import-copy" class="btn">Copiar .txt</button>
+          <button type="button" id="btn-import-save" class="btn btn-sync">Guardar</button>
+        </div>
       </div>
     </section>
   </main>

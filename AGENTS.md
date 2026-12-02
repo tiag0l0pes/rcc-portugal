@@ -13,6 +13,7 @@ Aplicação web estática (PWA) alojada em GitHub Pages para consultar cifras de
 - **Service Worker (`./sw.js`):** Cache-first para o app shell (`index.html`, `styles.css`, `app.js`, `manifest.json`, ícones) e network-first com fallback para cache em `cifras.json`. Incrementar versão de cache facilmente.
 - **Persistência dupla:** Além do Service Worker, guardar sempre o conteúdo de `cifras.json` e a data da última sincronização em `localStorage` (com fallback seguro em `try/catch`), pois o iOS 12 pode limpar caches do Service Worker se houver falta de espaço.
 - **Controlo explícito:** Incluir botão visível **"Sincronizar / Guardar Offline"** que força a leitura atualizada de `./cifras.json?t=<timestamp>`, grava no `localStorage` e atualiza o estado visual (ex.: "Guardadas X cifras offline em DD/MM/AAAA HH:MM").
+- **Cifras locais (OCR):** Entradas extraídas de imagem ficam em `localStorage` (`cifras_local_v1`), separadas do catálogo do repo, e sobrevivem ao sync. Motor OCR: Tesseract.js vendido em `./vendor/tesseract/` (carregamento on-demand). Exportar/copiar `.txt` para depois adicionar a `cifras/` no repositório.
 
 ## Regras de Domínio (Cifras e Transposição)
 - **Formato dos ficheiros:** Ficheiros `.txt` dentro da pasta `./cifras/`.
