@@ -48,6 +48,9 @@
           <button type="button" id="btn-font-down" class="btn btn-compact" title="Diminuir letra">A−</button>
           <button type="button" id="btn-font-up" class="btn btn-compact" title="Aumentar letra">A+</button>
         </div>
+        <div class="control-group layout-group" role="group" aria-label="Disposição">
+          <button type="button" id="btn-columns" class="btn btn-compact" title="Alternar duas colunas" aria-pressed="false">2 col</button>
+        </div>
       </div>
     </div>
   </header>
@@ -60,7 +63,10 @@
 
     <section id="view-song" class="view view-song" hidden>
       <div id="song-meta" class="song-meta"></div>
-      <pre id="song-body" class="song-body"></pre>
+      <div id="song-body-wrap" class="song-body-wrap">
+        <pre id="song-body" class="song-body"></pre>
+        <pre id="song-body-col2" class="song-body song-body-col2" hidden></pre>
+      </div>
     </section>
   </main>
 
