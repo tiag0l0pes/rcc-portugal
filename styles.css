@@ -262,7 +262,18 @@ body {
 }
 
 .font-group {
+  margin-right: 12px;
   margin-bottom: 4px;
+}
+
+.layout-group {
+  margin-bottom: 4px;
+}
+
+.btn-compact.is-active {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
 }
 
 .transpose-indicator {
@@ -354,9 +365,36 @@ body {
 }
 
 /* Corpo da cifra — monoespaçado, alinhamento preservado */
-.song-body {
+.song-body-wrap {
   margin: 0;
   padding: 0 0 24px;
+}
+
+.song-body-wrap.is-two-columns {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: row;
+  flex-direction: row;
+  -webkit-align-items: flex-start;
+  align-items: flex-start;
+}
+
+.song-body-wrap.is-two-columns .song-body {
+  -webkit-flex: 1 1 0;
+  flex: 1 1 0;
+  min-width: 0;
+  padding-bottom: 0;
+}
+
+.song-body-wrap.is-two-columns .song-body-col2 {
+  margin-left: 20px;
+  padding-left: 20px;
+  border-left: 1px solid var(--border);
+}
+
+.song-body {
+  margin: 0;
+  padding: 0;
   font-family: "Courier New", Courier, monospace;
   font-size: var(--font-song);
   line-height: 1.55;
@@ -371,6 +409,11 @@ body {
 .song-body .chord-line {
   color: var(--chord);
   font-weight: 700;
+}
+
+/* Em duas colunas, dar mais largura útil (iPad landscape) */
+.app-main.is-song-two-columns {
+  max-width: 1100px;
 }
 
 /* iPad mini (7.9") e tablets */

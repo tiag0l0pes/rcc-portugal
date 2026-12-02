@@ -7,6 +7,7 @@
   var STORAGE_THEME = 'cifras_theme_v1';
   var STORAGE_TRANSPOSE = 'cifras_transpose_v1';
   var STORAGE_FONT = 'cifras_font_v1';
+  var STORAGE_COLUMNS = 'cifras_columns_v1';
   var CIFRAS_URL = './cifras.json';
   var FONT_MIN = 12;
   var FONT_MAX = 32;
@@ -50,6 +51,7 @@
     currentId: null,
     transpose: 0,
     fontSize: FONT_DEFAULT,
+    twoColumns: false,
     searchQuery: '',
     transposeMap: {}
   };
@@ -75,12 +77,27 @@
     el.transposeIndicator = document.getElementById('transpose-indicator');
     el.btnFontDown = document.getElementById('btn-font-down');
     el.btnFontUp = document.getElementById('btn-font-up');
+    el.btnColumns = document.getElementById('btn-columns');
+    el.appMain = document.getElementById('app-main');
     el.viewList = document.getElementById('view-list');
     el.viewSong = document.getElementById('view-song');
     el.songList = document.getElementById('song-list');
     el.emptyList = document.getElementById('empty-list');
     el.songMeta = document.getElementById('song-meta');
+    el.songBodyWrap = document.getElementById('song-body-wrap');
     el.songBody = document.getElementById('song-body');
+    el.songBodyCol2 = document.getElementById('song-body-col2');
+  }
+
+  function updateSongLayoutClass() {
+    if (!el.appMain) {
+      return;
+    }
+    if (state.view === 'song' && state.twoColumns) {
+      el.appMain.classList.add('is-song-two-columns');
+    } else {
+      el.appMain.classList.remove('is-song-two-columns');
+    }
   }
 
   /* —— localStorage seguro —— */
@@ -380,6 +397,100 @@
     storageSet(STORAGE_FONT, String(s));
   }
 
+  /* —— Duas colunas —— */
+  function applyTwoColumns(enabled) {
+    state.twoColumns = !!enabled;
+    if (el.songBodyWrap) {
+      if (state.twoColumns) {
+        el.songBodyWrap.classList.add('is-two-columns');
+      } else {
+        el.songBodyWrap.classList.remove('is-two-columns');
+      }
+    }
+    if (el.btnColumns) {
+      el.btnColumns.setAttribute('aria-pressed', state.twoColumns ? 'true' : 'false');
+      if (state.twoColumns) {
+        el.btnColumns.classList.add('is-active');
+      } else {
+        el.btnColumns.classList.remove('is-active');
+      }
+    }
+    updateSongLayoutClass();
+    storageSet(STORAGE_COLUMNS, state.twoColumns ? '1' : '0');
+  }
+
+  function toggleTwoColumns() {
+    applyTwoColumns(!state.twoColumns);
+    if (state.view === 'song' && state.currentId) {
+      renderSongBody();
+    }
+  }
+
+  /**
+   * Parte as linhas perto do meio, preferindo uma linha em branco
+   * (ou início de secção) e evitando cortar entre acordes e letra.
+   */
+  function findColumnSplitIndex(lines) {
+    var total = lines.length;
+    if (total < 4) {
+      return total;
+    }
+
+    var mid = Math.floor(total / 2);
+    var blankBonus = Math.max(6, Math.floor(total / 5));
+    var sectionBonus = Math.max(3, Math.floor(total / 10));
+    var best = -1;
+    var bestScore = Infinity;
+    var i;
+
+    for (i = 1; i < total; i++) {
+      var prev = lines[i - 1];
+      var curr = lines[i];
+      var prevTrim = prev.replace(/^\s+|\s+$/g, '');
+      var currTrim = curr.replace(/^\s+|\s+$/g, '');
+      var isBlankBoundary = prevTrim === '';
+      var isSectionStart = /^\[.+\]$/.test(currTrim);
+      var splitsChordLyric = isChordLine(prev) && currTrim !== '';
+
+      if (splitsChordLyric) {
+        continue;
+      }
+
+      var score = Math.abs(i - mid);
+      if (isBlankBoundary) {
+        score -= blankBonus;
+      }
+      if (isSectionStart) {
+        score -= sectionBonus;
+      }
+
+      if (best === -1 || score < bestScore) {
+        best = i;
+        bestScore = score;
+      }
+    }
+
+    if (best === -1) {
+      return mid;
+    }
+    return best;
+  }
+
+  function linesToChordHtml(lines) {
+    var html = [];
+    var i;
+    for (i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      var escaped = escapeHtml(line);
+      if (isChordLine(line)) {
+        html.push('<span class="chord-line">' + escaped + '</span>');
+      } else {
+        html.push(escaped);
+      }
+    }
+    return html.join('\n');
+  }
+
   /* —— Render lista —— */
   function normalizeSearch(s) {
     return String(s || '').toLowerCase().replace(/^\s+|\s+$/g, '');
@@ -467,22 +578,29 @@
     var cifra = findCifraById(state.currentId);
     if (!cifra) {
       el.songBody.textContent = '';
+      el.songBodyCol2.textContent = '';
+      el.songBodyCol2.hidden = true;
       return;
     }
     var content = transposeSongContent(cifra.content || '', state.transpose);
     var lines = content.split('\n');
-    var html = [];
-    var i;
-    for (i = 0; i < lines.length; i++) {
-      var line = lines[i];
-      var escaped = escapeHtml(line);
-      if (isChordLine(line)) {
-        html.push('<span class="chord-line">' + escaped + '</span>');
-      } else {
-        html.push(escaped);
+
+    if (state.twoColumns) {
+      var splitAt = findColumnSplitIndex(lines);
+      var left = lines.slice(0, splitAt);
+      var right = lines.slice(splitAt);
+      /* Remover linha em branco inicial da coluna direita (já separa visualmente) */
+      if (right.length > 0 && right[0].replace(/^\s+|\s+$/g, '') === '') {
+        right = right.slice(1);
       }
+      el.songBody.innerHTML = linesToChordHtml(left);
+      el.songBodyCol2.innerHTML = linesToChordHtml(right);
+      el.songBodyCol2.hidden = false;
+    } else {
+      el.songBody.innerHTML = linesToChordHtml(lines);
+      el.songBodyCol2.textContent = '';
+      el.songBodyCol2.hidden = true;
     }
-    el.songBody.innerHTML = html.join('\n');
   }
 
   function openSong(id) {
@@ -505,6 +623,7 @@
       '<p class="song-meta-artist">' + escapeHtml(cifra.artist || '') + '</p>';
 
     updateTransposeIndicator();
+    updateSongLayoutClass();
     renderSongBody();
     window.scrollTo(0, 0);
   }
@@ -516,6 +635,7 @@
     el.songToolbar.hidden = true;
     el.viewList.hidden = false;
     el.viewSong.hidden = true;
+    updateSongLayoutClass();
     renderList();
   }
 
@@ -655,6 +775,7 @@
     el.btnFontUp.addEventListener('click', function () {
       applyFontSize(state.fontSize + FONT_STEP);
     });
+    el.btnColumns.addEventListener('click', toggleTwoColumns);
 
     var searchTimer = null;
     el.searchInput.addEventListener('input', function () {
@@ -678,6 +799,8 @@
 
     var savedFont = storageGet(STORAGE_FONT);
     applyFontSize(savedFont ? Number(savedFont) : FONT_DEFAULT);
+
+    applyTwoColumns(storageGet(STORAGE_COLUMNS) === '1');
 
     state.transposeMap = loadTransposeMap();
 

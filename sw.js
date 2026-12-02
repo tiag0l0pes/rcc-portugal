@@ -1,7 +1,7 @@
 /* Service Worker — Cifras Offline (Safari iOS 12 compatible)
    Cache-first para app shell; network-first com fallback para cifras.json
 */
-var CACHE_VERSION = 'cifras-v1';
+var CACHE_VERSION = 'cifras-v2';
 var SHELL_CACHE = CACHE_VERSION + '-shell';
 var DATA_CACHE = CACHE_VERSION + '-data';
 
