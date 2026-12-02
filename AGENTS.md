@@ -1,0 +1,29 @@
+# AGENTS.md — PWA de Cifras Offline (iPad mini 3 / iOS 12)
+
+## Objetivo
+Aplicação web estática (PWA) alojada em GitHub Pages para consultar cifras de guitarra/viola a partir do próprio repositório GitHub, guardar localmente para acesso 100% offline e transpor tons (semitons +/-).
+
+## Compatibilidade Obrigatória (Safari iOS 12.5.x)
+- **Target JavaScript:** ES2017/ES2018 estrito. **PROIBIDO** usar optional chaining (`?.`), nullish coalescing (`??`), logical assignment (`||=`, `&&=`), `Array.prototype.flatMap`, `Object.fromEntries`, `String.prototype.replaceAll`, regex lookbehind, ou top-level `await`.
+- **Sem frameworks pesados ou build complexo:** Usar HTML5, CSS3 e Vanilla JavaScript (ES5/ES2017) sem necessidade de bundler, para evitar problemas de transpilação e facilitar o cache estático.
+- **CSS:** Evitar `gap` em flexbox (não suportado no Safari iOS 12; usar `margin` entre elementos) e evitar `aspect-ratio` ou `clamp()`.
+- **Caminhos relativos obrigatórios:** O site corre numa subpasta do GitHub Pages (`https://<user>.github.io/<repo>/`). Usar sempre caminhos relativos (`./manifest.json`, `./sw.js`, `./cifras.json`, `./icons/...`), **nunca** caminhos absolutos começados por `/`.
+
+## Arquitetura Offline (iOS 12)
+- **Service Worker (`./sw.js`):** Cache-first para o app shell (`index.html`, `styles.css`, `app.js`, `manifest.json`, ícones) e network-first com fallback para cache em `cifras.json`. Incrementar versão de cache facilmente.
+- **Persistência dupla:** Além do Service Worker, guardar sempre o conteúdo de `cifras.json` e a data da última sincronização em `localStorage` (com fallback seguro em `try/catch`), pois o iOS 12 pode limpar caches do Service Worker se houver falta de espaço.
+- **Controlo explícito:** Incluir botão visível **"Sincronizar / Guardar Offline"** que força a leitura atualizada de `./cifras.json?t=<timestamp>`, grava no `localStorage` e atualiza o estado visual (ex.: "Guardadas X cifras offline em DD/MM/AAAA HH:MM").
+
+## Regras de Domínio (Cifras e Transposição)
+- **Formato dos ficheiros:** Ficheiros `.txt` dentro da pasta `./cifras/`.
+  - Primeira linha opcional de metadados ou nome do ficheiro no formato `Artista - Titulo.txt`.
+  - Acordes posicionados na linha imediatamente acima da letra correspondente.
+- **Alinhamento:** Renderizar o corpo da cifra com fonte monoespaçada (`font-family: 'Courier New', Courier, monospace`) e `white-space: pre` (com scroll horizontal suave se necessário) para nunca desalinhar os acordes da letra.
+- **Motor de transposição:**
+  - Suportar notas naturais (`C, D, E, F, G, A, B`), sustenidos (`#`) e bemóis (`b`), acordes menores (`m`), sétimas (`7`, `maj7`, `m7`), suspensos/aumentados/diminutos (`sus2`, `sus4`, `dim`, `aug`, `add9`, `6`, `9`, etc.) e baixos invertidos (ex.: `C/G`, `D/F#`, `Bb/D`).
+  - Identificar apenas linhas que sejam efetivamente linhas de acordes (evitar alterar palavras da letra como "A", "E", "Do", "Sol" no meio do texto).
+  - Controlos na barra fixa superior: `-1 Tom` / `-1/2 Tom`, indicador de deslocamento atual (`0`, `+2`, `-3`), botão `Original (0)` e `+1/2 Tom` / `+1 Tom`, além de ajuste rápido de tamanho de letra (`A-` / `A+`) para leitura à distância enquanto se toca.
+
+## Automação GitHub Actions
+- Workflow em `.github/workflows/deploy.yml` acionado em `push` para `main` (especialmente alterações em `cifras/**` ou ficheiros da app).
+- Gera automaticamente `cifras.json` a partir de todos os `.txt` na pasta `cifras/` (usando Node.js ou Python nativo do runner, sem dependências externas) e publica o site no **GitHub Pages** via `actions/deploy-pages`.
