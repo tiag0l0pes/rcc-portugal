@@ -1,9 +1,11 @@
 /* Service Worker — Cifras Offline (Safari iOS 12 compatible)
    Cache-first para app shell; network-first com fallback para cifras.json
+   Vendor Tesseract: cache-first on-demand (não no install, ficheiros grandes)
 */
-var CACHE_VERSION = 'cifras-v2';
+var CACHE_VERSION = 'cifras-v3';
 var SHELL_CACHE = CACHE_VERSION + '-shell';
 var DATA_CACHE = CACHE_VERSION + '-data';
+var VENDOR_CACHE = CACHE_VERSION + '-vendor';
 
 var SHELL_ASSETS = [
   './',
@@ -30,7 +32,7 @@ self.addEventListener('activate', function (event) {
     caches.keys().then(function (keys) {
       return Promise.all(
         keys.map(function (key) {
-          if (key !== SHELL_CACHE && key !== DATA_CACHE) {
+          if (key !== SHELL_CACHE && key !== DATA_CACHE && key !== VENDOR_CACHE) {
             return caches.delete(key);
           }
           return null;
@@ -49,6 +51,16 @@ function isCifrasRequest(url) {
     return path.indexOf('cifras.json') !== -1;
   } catch (e) {
     return url.indexOf('cifras.json') !== -1;
+  }
+}
+
+function isVendorRequest(url) {
+  try {
+    var u = new URL(url);
+    return u.pathname.indexOf('/vendor/tesseract/') !== -1 ||
+      u.pathname.indexOf('vendor/tesseract/') !== -1;
+  } catch (e) {
+    return url.indexOf('vendor/tesseract/') !== -1;
   }
 }
 
@@ -89,6 +101,28 @@ self.addEventListener('fetch', function (event) {
             headers: { 'Content-Type': 'application/json' }
           });
         });
+      })
+    );
+    return;
+  }
+
+  /* Vendor Tesseract — cache-first (on-demand) */
+  if (isVendorRequest(url)) {
+    event.respondWith(
+      caches.open(VENDOR_CACHE).then(function (cache) {
+        return cache.match(request).then(function (cached) {
+          if (cached) {
+            return cached;
+          }
+          return fetch(request).then(function (response) {
+            if (response && response.ok) {
+              cache.put(request, response.clone());
+            }
+            return response;
+          });
+        });
+      }).catch(function () {
+        return fetch(request);
       })
     );
     return;

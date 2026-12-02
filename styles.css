@@ -177,6 +177,37 @@ body {
   margin-top: 4px;
 }
 
+.list-toolbar-row {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: stretch;
+  align-items: stretch;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+}
+
+.list-toolbar-row .search-input {
+  -webkit-flex: 1 1 180px;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.btn-import {
+  -webkit-flex: 0 0 auto;
+  flex: 0 0 auto;
+  margin-left: 8px;
+  margin-top: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .btn-import {
+    margin-left: 0;
+    margin-top: 8px;
+    width: 100%;
+  }
+}
+
 .search-label {
   position: absolute;
   width: 1px;
@@ -214,9 +245,16 @@ body {
 
 /* —— Toolbar da cifra —— */
 .song-toolbar[hidden],
+.import-toolbar[hidden],
 .view[hidden],
-.empty-state[hidden] {
+.empty-state[hidden],
+.import-preview-wrap[hidden],
+.song-local-actions[hidden] {
   display: none !important;
+}
+
+.import-toolbar {
+  margin-top: 4px;
 }
 
 .toolbar-row {
@@ -339,6 +377,43 @@ body {
   color: var(--text-muted);
 }
 
+.song-list-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+  background: var(--accent);
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
+.song-local-actions {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+  margin: -4px 0 14px;
+}
+
+.song-local-actions .btn {
+  margin: 4px 8px 4px 0;
+}
+
+.btn-danger {
+  color: #fff;
+  background: #8b2e2e;
+  border-color: #6e2424;
+}
+
+html[data-theme="dark"] .btn-danger {
+  background: #a33a3a;
+  border-color: #c05050;
+}
+
 .empty-state {
   margin: 32px 8px;
   text-align: center;
@@ -409,6 +484,117 @@ body {
 .song-body .chord-line {
   color: var(--chord);
   font-weight: 700;
+}
+
+/* —— Import / OCR —— */
+.import-panel {
+  max-width: 720px;
+}
+
+.import-help {
+  margin: 0 0 14px;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.import-pick-row {
+  margin-bottom: 12px;
+}
+
+.import-preview-wrap {
+  margin: 0 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg-list);
+  max-height: 220px;
+}
+
+.import-preview {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  height: auto;
+  object-fit: contain;
+  vertical-align: top;
+}
+
+.import-status {
+  min-height: 1.3em;
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.import-status.is-error {
+  color: #b33;
+}
+
+html[data-theme="dark"] .import-status.is-error {
+  color: #f08888;
+}
+
+.import-field-label {
+  display: block;
+  margin: 0 0 4px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.import-input {
+  display: block;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 1rem;
+  color: var(--text);
+  background: var(--bg-list);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.import-input:focus,
+.import-content:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+  border-color: var(--focus);
+}
+
+.import-content {
+  display: block;
+  width: 100%;
+  margin: 0 0 14px;
+  padding: 12px;
+  font-family: "Courier New", Courier, monospace;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--bg-list);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  resize: vertical;
+  white-space: pre;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.import-actions {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.import-actions .btn {
+  margin: 0 8px 8px 0;
 }
 
 /* Em duas colunas, dar mais largura útil (iPad landscape) */
