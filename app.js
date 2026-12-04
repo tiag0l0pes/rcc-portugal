@@ -649,6 +649,29 @@
   }
 
   /**
+   * Consome espaços seguintes para compensar um acorde mais longo,
+   * mas deixa pelo menos 1 espaço separador antes do próximo token
+   * (evita "Fa#mSi7"). Tokens originalmente colados ("(Mim)La7") mantêm-se colados.
+   */
+  function consumePaddingSpaces(line, i, extra) {
+    var len = line.length;
+    while (extra > 0 && i < len && (line.charAt(i) === ' ' || line.charAt(i) === '\t')) {
+      var j = i;
+      while (j < len && (line.charAt(j) === ' ' || line.charAt(j) === '\t')) {
+        j += 1;
+      }
+      var spacesLeft = j - i;
+      var nextIsToken = j < len && line.charAt(j) !== ' ' && line.charAt(j) !== '\t';
+      if (spacesLeft <= 1 && nextIsToken) {
+        break;
+      }
+      i += 1;
+      extra -= 1;
+    }
+    return { index: i, extra: extra };
+  }
+
+  /**
    * Transpõe uma linha de acordes preservando espaços (alinhamento monoespaçado).
    * Percorre a linha carácter a carácter e substitui tokens de acorde in-place
    * ajustando espaços à direita quando o comprimento muda.
@@ -665,8 +688,13 @@
 
     while (i < len) {
       if (resultState.extra > 0 && (line.charAt(i) === ' ' || line.charAt(i) === '\t')) {
-        i += 1;
-        resultState.extra -= 1;
+        var consumed = consumePaddingSpaces(line, i, resultState.extra);
+        i = consumed.index;
+        resultState.extra = consumed.extra;
+        if (resultState.extra > 0) {
+          /* Já não há espaços "extra" seguros a comer */
+          resultState.extra = 0;
+        }
         continue;
       }
       resultState.extra = 0;
