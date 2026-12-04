@@ -21,7 +21,7 @@ Aplicação web estática (PWA) alojada em GitHub Pages para consultar cifras de
   - Acordes posicionados na linha imediatamente acima da letra correspondente.
 - **Alinhamento:** Renderizar o corpo da cifra com fonte monoespaçada (`font-family: 'Courier New', Courier, monospace`) e `white-space: pre` (com scroll horizontal suave se necessário) para nunca desalinhar os acordes da letra.
 - **Motor de transposição:**
-  - Suportar notas naturais (`C, D, E, F, G, A, B`), sustenidos (`#`) e bemóis (`b`), acordes menores (`m`), sétimas (`7`, `maj7`, `m7`), suspensos/aumentados/diminutos (`sus2`, `sus4`, `dim`, `aug`, `add9`, `6`, `9`, etc.) e baixos invertidos (ex.: `C/G`, `D/F#`, `Bb/D`).
+  - Suportar notação internacional (`C, D, E, F, G, A, B`) e portuguesa (`Do/Dó, Re/Ré, Mi, Fa/Fá, Sol, La/Lá, Si`), sustenidos (`#`) e bemóis (`b`), acordes menores (`m`, ex.: `Mim`, `Sim`), sétimas (`7`, `maj7`, `m7`), suspensos/aumentados/diminutos (`sus2`, `sus4`, `dim`, `aug`, `add9`, `6`, `9`, etc.), baixos invertidos (ex.: `C/G`, `Re/La`, `Bb/D`) e acordes entre parênteses (ex.: `(Sim) (Mim)La7`). A transposição preserva o idioma da raiz original (PT continua PT, EN continua EN).
   - Identificar apenas linhas que sejam efetivamente linhas de acordes (evitar alterar palavras da letra como "A", "E", "Do", "Sol" no meio do texto).
   - Controlos na barra fixa superior: `-1 Tom` / `-1/2 Tom`, indicador de deslocamento atual (`0`, `+2`, `-3`), botão `Original (0)` e `+1/2 Tom` / `+1 Tom`, além de ajuste rápido de tamanho de letra (`A-` / `A+`) para leitura à distância enquanto se toca.
 

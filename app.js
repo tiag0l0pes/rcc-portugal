@@ -20,6 +20,8 @@
 
   var NOTES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   var NOTES_FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+  var PT_NOTES_SHARP = ['Do', 'Do#', 'Re', 'Re#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'];
+  var PT_NOTES_FLAT = ['Do', 'Reb', 'Re', 'Mib', 'Mi', 'Fa', 'Solb', 'Sol', 'Lab', 'La', 'Sib', 'Si'];
 
   var NOTE_TO_INDEX = {
     'C': 0, 'B#': 0,
@@ -36,6 +38,9 @@
     'B': 11, 'Cb': 11
   };
 
+  /* Sufixo de acorde: maj7 antes de maj, m7/min antes de m, etc. */
+  var CHORD_SUFFIX_PIECE_RE = /^(maj7|m7|sus2|sus4|dim7|aug7|add9|maj|min|dim|aug|sus|add|m|[0-9]|[+°ø]|[b#])/;
+
   /* Preferir bemóis quando o deslocamento global sugere tons "bemóis"
      (ex.: Bb, Eb, Ab, Db, Gb). Heurística: se o utilizador desceu tons,
      preferir bemóis; se subiu, sustenidos. */
@@ -43,8 +48,219 @@
     return semitones < 0;
   }
 
-  /* Token de acorde: raiz (+ #/b) + sufixo + baixo opcional /raiz */
-  var CHORD_TOKEN_RE = /^([A-G](?:#|b)?)((?:maj|min|m|dim|aug|sus|add|maj7|m7|sus2|sus4|dim7|aug7|[0-9]|[+°ø]|[b#])*)(?:\/([A-G](?:#|b)?))?$/;
+  function charEqualsIgnoreCase(ch, target) {
+    if (!ch) {
+      return false;
+    }
+    return ch.toLowerCase() === target.toLowerCase();
+  }
+
+  function isAccentA(ch) {
+    return ch === 'á' || ch === 'Á' || ch === 'à' || ch === 'À';
+  }
+
+  function isAccentE(ch) {
+    return ch === 'é' || ch === 'É';
+  }
+
+  function isAccentO(ch) {
+    return ch === 'ó' || ch === 'Ó';
+  }
+
+  function isUppercaseLetter(ch) {
+    if (!ch) {
+      return false;
+    }
+    /* Maiúscula se toLowerCase() diferir (inclui Á É Ó, etc.) */
+    return ch !== ch.toLowerCase();
+  }
+
+  /**
+   * Raiz portuguesa (Do/Dó, Re/Ré, Mi, Fa/Fá, Sol, La/Lá, Si).
+   * Exige maiúscula inicial (como EN) para não apanhar "sol"/"la" na letra.
+   * "Fat" é aceite como alias OCR/escrito de Fa#.
+   */
+  function matchPtRoot(str) {
+    if (!str) {
+      return null;
+    }
+    var c0 = str.charAt(0);
+    if (!isUppercaseLetter(c0)) {
+      return null;
+    }
+    if (str.length >= 3 && str.substring(0, 3).toLowerCase() === 'fat') {
+      return { index: 6, length: 3 };
+    }
+    var c1 = str.charAt(1);
+    if (str.length >= 3 && str.substring(0, 3).toLowerCase() === 'sol') {
+      return { index: 7, length: 3 };
+    }
+    if (charEqualsIgnoreCase(c0, 'd') && (charEqualsIgnoreCase(c1, 'o') || isAccentO(c1))) {
+      return { index: 0, length: 2 };
+    }
+    if (charEqualsIgnoreCase(c0, 'r') && (charEqualsIgnoreCase(c1, 'e') || isAccentE(c1))) {
+      return { index: 2, length: 2 };
+    }
+    if (charEqualsIgnoreCase(c0, 'm') && charEqualsIgnoreCase(c1, 'i')) {
+      return { index: 4, length: 2 };
+    }
+    if (charEqualsIgnoreCase(c0, 'f') && (charEqualsIgnoreCase(c1, 'a') || isAccentA(c1))) {
+      return { index: 5, length: 2 };
+    }
+    if (charEqualsIgnoreCase(c0, 'l') && (charEqualsIgnoreCase(c1, 'a') || isAccentA(c1))) {
+      return { index: 9, length: 2 };
+    }
+    if (charEqualsIgnoreCase(c0, 's') && charEqualsIgnoreCase(c1, 'i')) {
+      return { index: 11, length: 2 };
+    }
+    return null;
+  }
+
+  /**
+   * Nota (EN ou PT) no início de str: { index, length, lang } ou null.
+   * PT tem prioridade em raízes multi-letra (ex.: "Do" ≠ "D" + "o").
+   */
+  function parseNote(str) {
+    if (!str) {
+      return null;
+    }
+
+    var pt = matchPtRoot(str);
+    if (pt) {
+      var ptPos = pt.length;
+      var ptIndex = pt.index;
+      /* Fat já incorpora o # (Fa#) — não consumir acidente extra */
+      if (str.substring(0, 3).toLowerCase() !== 'fat') {
+        if (str.charAt(ptPos) === '#') {
+          ptIndex = (ptIndex + 1) % 12;
+          ptPos += 1;
+        } else if (str.charAt(ptPos) === 'b') {
+          ptIndex = (ptIndex + 11) % 12;
+          ptPos += 1;
+        }
+      }
+      return { index: ptIndex, length: ptPos, lang: 'pt' };
+    }
+
+    var enChar = str.charAt(0);
+    if (enChar < 'A' || enChar > 'G') {
+      return null;
+    }
+    var enName = enChar;
+    var enPos = 1;
+    if (str.charAt(1) === '#' || str.charAt(1) === 'b') {
+      enName = str.substring(0, 2);
+      enPos = 2;
+    }
+    if (!Object.prototype.hasOwnProperty.call(NOTE_TO_INDEX, enName)) {
+      return null;
+    }
+    return { index: NOTE_TO_INDEX[enName], length: enPos, lang: 'en' };
+  }
+
+  function parseChordSuffix(str) {
+    var suffix = '';
+    var rest = str;
+    var m;
+    while (rest) {
+      m = CHORD_SUFFIX_PIECE_RE.exec(rest);
+      if (!m) {
+        break;
+      }
+      suffix += m[1];
+      rest = rest.substring(m[1].length);
+    }
+    return { suffix: suffix, rest: rest };
+  }
+
+  /**
+   * Acorde completo EN/PT: raiz (+ #/b) + sufixo + baixo opcional /raiz.
+   * Exemplos: Am, C#m7, Re, Mim, La7, Sib/Re, Fa#m, (sem parênteses aqui).
+   */
+  function parseChord(str) {
+    if (!str) {
+      return null;
+    }
+    var root = parseNote(str);
+    if (!root) {
+      return null;
+    }
+    var afterRoot = str.substring(root.length);
+    var suf = parseChordSuffix(afterRoot);
+    var rest = suf.rest;
+    var bass = null;
+
+    if (rest.charAt(0) === '/') {
+      var bassNote = parseNote(rest.substring(1));
+      if (!bassNote || bassNote.length !== rest.length - 1) {
+        return null;
+      }
+      bass = bassNote;
+      rest = '';
+    }
+
+    if (rest.length > 0) {
+      return null;
+    }
+
+    return {
+      rootIndex: root.index,
+      lang: root.lang,
+      suffix: suf.suffix,
+      bass: bass
+    };
+  }
+
+  function isChordTokenText(str) {
+    return !!parseChord(str);
+  }
+
+  /**
+   * Percorre um token que pode ter acordes entre parênteses colados,
+   * ex.: "(Sim)", "(Mim)La7", "Re7".
+   */
+  function forEachChordSegment(token, fn) {
+    var i = 0;
+    var len = token.length;
+    while (i < len) {
+      if (token.charAt(i) === '(') {
+        var close = token.indexOf(')', i + 1);
+        if (close === -1) {
+          fn(token.substring(i), false);
+          return;
+        }
+        fn(token.substring(i + 1, close), true);
+        i = close + 1;
+      } else {
+        var start = i;
+        while (i < len && token.charAt(i) !== '(') {
+          i += 1;
+        }
+        fn(token.substring(start, i), false);
+      }
+    }
+  }
+
+  function classifyChordToken(token) {
+    var chordCount = 0;
+    var nonChordCount = 0;
+    var saw = false;
+    forEachChordSegment(token, function (seg) {
+      if (!seg) {
+        return;
+      }
+      saw = true;
+      if (isChordTokenText(seg)) {
+        chordCount += 1;
+      } else {
+        nonChordCount += 1;
+      }
+    });
+    if (!saw && token) {
+      nonChordCount = 1;
+    }
+    return { chordCount: chordCount, nonChordCount: nonChordCount };
+  }
 
   /* —— Estado —— */
   var state = {
@@ -327,44 +543,58 @@
   }
 
   /* —— Motor de transposição —— */
-  function normalizeNoteIndex(note) {
-    if (!note) {
-      return null;
-    }
-    if (Object.prototype.hasOwnProperty.call(NOTE_TO_INDEX, note)) {
-      return NOTE_TO_INDEX[note];
-    }
-    return null;
-  }
-
-  function noteFromIndex(index, useFlats) {
+  function noteFromIndex(index, useFlats, lang) {
     var i = ((index % 12) + 12) % 12;
+    if (lang === 'pt') {
+      return useFlats ? PT_NOTES_FLAT[i] : PT_NOTES_SHARP[i];
+    }
     return useFlats ? NOTES_FLAT[i] : NOTES_SHARP[i];
   }
 
-  function transposeNote(note, semitones, useFlats) {
-    var idx = normalizeNoteIndex(note);
-    if (idx === null) {
-      return note;
+  function formatParsedChord(parsed, semitones, useFlats) {
+    var root = noteFromIndex(parsed.rootIndex + semitones, useFlats, parsed.lang);
+    var bass = '';
+    if (parsed.bass) {
+      bass = '/' + noteFromIndex(parsed.bass.index + semitones, useFlats, parsed.bass.lang);
     }
-    return noteFromIndex(idx + semitones, useFlats);
+    return root + (parsed.suffix || '') + bass;
   }
 
-  function transposeChordToken(token, semitones, useFlats) {
-    var m = CHORD_TOKEN_RE.exec(token);
-    if (!m) {
-      return token;
+  function transposeChordText(text, semitones, useFlats) {
+    var parsed = parseChord(text);
+    if (!parsed) {
+      return text;
     }
-    var root = transposeNote(m[1], semitones, useFlats);
-    var suffix = m[2] || '';
-    var bass = m[3] ? '/' + transposeNote(m[3], semitones, useFlats) : '';
-    return root + suffix + bass;
+    return formatParsedChord(parsed, semitones, useFlats);
+  }
+
+  /**
+   * Transpõe um token que pode incluir parênteses e acordes colados:
+   * "(Sim)", "(Mim)La7", "Re/La".
+   */
+  function transposeChordToken(token, semitones, useFlats) {
+    var out = '';
+    var saw = false;
+    forEachChordSegment(token, function (seg, inParens) {
+      if (!seg && !inParens) {
+        return;
+      }
+      saw = true;
+      var next = transposeChordText(seg, semitones, useFlats);
+      if (inParens) {
+        out += '(' + next + ')';
+      } else {
+        out += next;
+      }
+    });
+    return saw ? out : token;
   }
 
   /**
    * Heurística: uma linha é de acordes se, após remover tokens de acorde
    * válidos e espaços, sobrar pouco ou nenhum texto "de letra".
    * Evita transpor "A", "E", "Do", "Sol" no meio da letra.
+   * Aceita notação EN (C, Am) e PT (Re, Mim, La7), inclusive entre ( ).
    */
   function isChordLine(line) {
     if (!line || !line.trim()) {
@@ -390,11 +620,9 @@
       if (/^\[.*\]$/.test(t) || /^(Intro|Verse|Chorus|Ponte|Solo|Outro|Bridge|Refr[aã]o|Estrofe):?$/i.test(t)) {
         continue;
       }
-      if (CHORD_TOKEN_RE.test(t)) {
-        chordCount += 1;
-      } else {
-        nonChordCount += 1;
-      }
+      var info = classifyChordToken(t);
+      chordCount += info.chordCount;
+      nonChordCount += info.nonChordCount;
     }
 
     if (chordCount === 0) {
@@ -404,58 +632,104 @@
     return nonChordCount === 0 || (chordCount >= 1 && nonChordCount <= 1 && chordCount >= nonChordCount);
   }
 
+  function appendWidthAdjusted(resultState, replacement, originalWidth) {
+    if (replacement.length === originalWidth) {
+      resultState.text += replacement;
+    } else if (replacement.length < originalWidth) {
+      resultState.text += replacement;
+      var pad = originalWidth - replacement.length;
+      var p;
+      for (p = 0; p < pad; p++) {
+        resultState.text += ' ';
+      }
+    } else {
+      resultState.text += replacement;
+      resultState.extra = replacement.length - originalWidth;
+    }
+  }
+
+  /**
+   * Consome espaços seguintes para compensar um acorde mais longo,
+   * mas deixa pelo menos 1 espaço separador antes do próximo token
+   * (evita "Fa#mSi7"). Tokens originalmente colados ("(Mim)La7") mantêm-se colados.
+   */
+  function consumePaddingSpaces(line, i, extra) {
+    var len = line.length;
+    while (extra > 0 && i < len && (line.charAt(i) === ' ' || line.charAt(i) === '\t')) {
+      var j = i;
+      while (j < len && (line.charAt(j) === ' ' || line.charAt(j) === '\t')) {
+        j += 1;
+      }
+      var spacesLeft = j - i;
+      var nextIsToken = j < len && line.charAt(j) !== ' ' && line.charAt(j) !== '\t';
+      if (spacesLeft <= 1 && nextIsToken) {
+        break;
+      }
+      i += 1;
+      extra -= 1;
+    }
+    return { index: i, extra: extra };
+  }
+
   /**
    * Transpõe uma linha de acordes preservando espaços (alinhamento monoespaçado).
    * Percorre a linha carácter a carácter e substitui tokens de acorde in-place
    * ajustando espaços à direita quando o comprimento muda.
+   * Suporta acordes entre parênteses e tokens colados ("(Mim)La7").
    */
   function transposeChordLine(line, semitones, useFlats) {
     if (semitones === 0) {
       return line;
     }
 
-    var result = '';
+    var resultState = { text: '', extra: 0 };
     var i = 0;
     var len = line.length;
 
     while (i < len) {
+      if (resultState.extra > 0 && (line.charAt(i) === ' ' || line.charAt(i) === '\t')) {
+        var consumed = consumePaddingSpaces(line, i, resultState.extra);
+        i = consumed.index;
+        resultState.extra = consumed.extra;
+        if (resultState.extra > 0) {
+          /* Já não há espaços "extra" seguros a comer */
+          resultState.extra = 0;
+        }
+        continue;
+      }
+      resultState.extra = 0;
+
       var ch = line.charAt(i);
       if (ch === ' ' || ch === '\t') {
-        result += ch;
+        resultState.text += ch;
         i += 1;
         continue;
       }
 
-      /* Extrair token contínuo (sem espaços) */
+      if (ch === '(') {
+        var close = line.indexOf(')', i + 1);
+        if (close !== -1) {
+          var inner = line.substring(i + 1, close);
+          if (isChordTokenText(inner)) {
+            var wrapped = '(' + transposeChordText(inner, semitones, useFlats) + ')';
+            appendWidthAdjusted(resultState, wrapped, close - i + 1);
+            i = close + 1;
+            continue;
+          }
+        }
+      }
+
+      /* Extrair token contínuo até espaço ou próximo '(' */
       var start = i;
-      while (i < len && line.charAt(i) !== ' ' && line.charAt(i) !== '\t') {
+      while (i < len && line.charAt(i) !== ' ' && line.charAt(i) !== '\t' && line.charAt(i) !== '(') {
         i += 1;
       }
       var token = line.substring(start, i);
       var transposed = transposeChordToken(token, semitones, useFlats);
-
-      if (transposed.length === token.length) {
-        result += transposed;
-      } else if (transposed.length < token.length) {
-        /* Preencher com espaços à direita para manter colunas */
-        result += transposed;
-        var pad = token.length - transposed.length;
-        var p;
-        for (p = 0; p < pad; p++) {
-          result += ' ';
-        }
-      } else {
-        /* Acorde ficou mais longo: escrever e consumir espaços seguintes se existirem */
-        result += transposed;
-        var extra = transposed.length - token.length;
-        while (extra > 0 && i < len && (line.charAt(i) === ' ' || line.charAt(i) === '\t')) {
-          i += 1;
-          extra -= 1;
-        }
-      }
+      appendWidthAdjusted(resultState, transposed, token.length);
     }
 
-    return result;
+    return resultState.text;
   }
 
   function transposeSongContent(content, semitones) {
