@@ -281,7 +281,8 @@
     searchQuery: '',
     transposeMap: {},
     ocrBusy: false,
-    driveBusy: false
+    driveBusy: false,
+    folderPickerStack: []
   };
 
   var tesseractLoadPromise = null;
@@ -340,15 +341,23 @@
     el.btnImportCancel = document.getElementById('btn-import-cancel');
     el.btnImportCopy = document.getElementById('btn-import-copy');
     el.btnImportSave = document.getElementById('btn-import-save');
-    el.drivePanel = document.getElementById('drive-panel');
+    el.driveBar = document.getElementById('drive-bar');
+    el.btnDriveMain = document.getElementById('btn-drive-main');
+    el.btnDriveGear = document.getElementById('btn-drive-gear');
+    el.driveSettings = document.getElementById('drive-settings');
     el.driveClientId = document.getElementById('drive-client-id');
-    el.driveFolderId = document.getElementById('drive-folder-id');
     el.driveRedirectHint = document.getElementById('drive-redirect-hint');
     el.btnDriveSaveConfig = document.getElementById('btn-drive-save-config');
-    el.btnDriveConnect = document.getElementById('btn-drive-connect');
     el.btnDriveDisconnect = document.getElementById('btn-drive-disconnect');
     el.btnDriveSync = document.getElementById('btn-drive-sync');
     el.driveStatus = document.getElementById('drive-status');
+    el.driveFolderModal = document.getElementById('drive-folder-modal');
+    el.driveFolderPath = document.getElementById('drive-folder-path');
+    el.driveFolderList = document.getElementById('drive-folder-list');
+    el.driveFolderEmpty = document.getElementById('drive-folder-empty');
+    el.btnDriveFolderClose = document.getElementById('btn-drive-folder-close');
+    el.btnDriveFolderUp = document.getElementById('btn-drive-folder-up');
+    el.btnDriveFolderUse = document.getElementById('btn-drive-folder-use');
   }
 
   function updateSongLayoutClass() {
@@ -583,15 +592,22 @@
 
   function fillDriveConfigFields() {
     var api = driveApi();
-    if (!api || !el.driveClientId || !el.driveFolderId) {
+    if (!api || !el.driveClientId) {
       return;
     }
     el.driveClientId.value = api.getClientId() || '';
-    el.driveFolderId.value = api.getFolderId() || '';
     if (el.driveRedirectHint) {
       el.driveRedirectHint.textContent =
-        'Redirect URI a registar no Google Cloud: ' + api.getRedirectUri();
+        'Redirect URI no Google Cloud: ' + api.getRedirectUri();
     }
+  }
+
+  function setDriveSettingsOpen(open) {
+    if (!el.driveSettings || !el.btnDriveGear) {
+      return;
+    }
+    el.driveSettings.hidden = !open;
+    el.btnDriveGear.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
   function refreshDriveConnectionUi() {
@@ -599,8 +615,11 @@
     fillDriveConfigFields();
     if (!api) {
       setDriveStatus('Módulo Drive não carregou.', true);
-      if (el.btnDriveConnect) {
-        el.btnDriveConnect.hidden = true;
+      if (el.btnDriveMain) {
+        el.btnDriveMain.disabled = true;
+      }
+      if (el.btnDriveSync) {
+        el.btnDriveSync.hidden = true;
       }
       if (el.btnDriveDisconnect) {
         el.btnDriveDisconnect.hidden = true;
@@ -608,22 +627,36 @@
       return;
     }
     var connected = api.isConnected();
-    if (el.btnDriveConnect) {
-      el.btnDriveConnect.hidden = connected;
-    }
+    var folderId = api.getFolderId();
+    var folderName = api.getFolderName();
     if (el.btnDriveDisconnect) {
       el.btnDriveDisconnect.hidden = !connected;
     }
+    if (el.btnDriveSync) {
+      el.btnDriveSync.hidden = !(connected && folderId);
+    }
+    if (el.btnDriveMain) {
+      el.btnDriveMain.disabled = false;
+      if (!connected) {
+        el.btnDriveMain.textContent = 'Ligar Drive';
+      } else if (!folderId) {
+        el.btnDriveMain.textContent = 'Escolher pasta';
+      } else {
+        el.btnDriveMain.textContent = 'Trocar pasta';
+      }
+    }
     if (connected) {
       var email = api.getStoredEmail();
+      var folderLabel = folderName || folderId || '';
       var when = state.driveSyncAt ? (' · sync ' + formatDateTime(state.driveSyncAt)) : '';
       setDriveStatus(
         'Ligado' + (email ? (': ' + email) : '') +
-        ' · ' + state.driveCifras.length + ' cifras em cache' + when,
+        (folderLabel ? (' · pasta «' + folderLabel + '»') : ' · sem pasta') +
+        ' · ' + state.driveCifras.length + ' cifras' + when,
         false
       );
     } else {
-      setDriveStatus('Não ligado. Guarda Client ID + Folder ID e carrega "Ligar Google".', false);
+      setDriveStatus('Carrega «Ligar Drive» para autorizar e escolher a pasta das cifras.', false);
     }
   }
 
@@ -633,23 +666,37 @@
       setDriveStatus('Módulo Drive não carregou.', true);
       return;
     }
-    api.setConfig(
-      el.driveClientId ? el.driveClientId.value : '',
-      el.driveFolderId ? el.driveFolderId.value : ''
-    );
+    var clientId = el.driveClientId ? String(el.driveClientId.value || '').replace(/^\s+|\s+$/g, '') : '';
+    /* Client ID vazio limpa o override e volta ao default de drive-config.js */
+    api.setConfig(clientId, api.getFolderId() || undefined, api.getFolderName() || undefined);
     fillDriveConfigFields();
-    setDriveStatus('Definições guardadas neste dispositivo.', false);
+    setDriveStatus('Client ID guardado neste dispositivo.', false);
+    refreshDriveConnectionUi();
   }
 
-  function connectDrive() {
+  function connectDriveAndPickFolder() {
     var api = driveApi();
     if (!api) {
       setDriveStatus('Módulo Drive não carregou.', true);
       return;
     }
-    saveDriveConfigFromForm();
+    if (!api.getClientId()) {
+      setDriveSettingsOpen(true);
+      setDriveStatus('Define o OAuth Client ID nas definições (⚙).', true);
+      return;
+    }
+    /* Persistir client id actual do form se o gear estiver aberto */
+    if (el.driveClientId && el.driveClientId.value) {
+      api.setConfig(el.driveClientId.value, api.getFolderId() || undefined, api.getFolderName() || undefined);
+    }
+    if (api.isConnected()) {
+      openFolderPicker();
+      return;
+    }
+    api.setPickAfterLogin(true);
     setDriveStatus('A redirecionar para o Google…', false);
     api.beginLogin().catch(function (err) {
+      api.setPickAfterLogin(false);
       setDriveStatus(err && err.message ? err.message : String(err), true);
     });
   }
@@ -661,6 +708,134 @@
     }
     api.logout();
     refreshDriveConnectionUi();
+    setDriveStatus('Sessão Google terminada neste dispositivo.', false);
+  }
+
+  function closeFolderPicker() {
+    if (el.driveFolderModal) {
+      el.driveFolderModal.hidden = true;
+    }
+    state.folderPickerStack = [];
+  }
+
+  function currentPickerFolder() {
+    var stack = state.folderPickerStack;
+    if (!stack || stack.length === 0) {
+      return { id: 'root', name: 'O Meu Drive' };
+    }
+    return stack[stack.length - 1];
+  }
+
+  function renderFolderPickerPath() {
+    if (!el.driveFolderPath) {
+      return;
+    }
+    var stack = state.folderPickerStack || [];
+    if (stack.length === 0) {
+      el.driveFolderPath.textContent = 'O Meu Drive';
+    } else {
+      var names = ['O Meu Drive'];
+      var i;
+      for (i = 0; i < stack.length; i++) {
+        names.push(stack[i].name);
+      }
+      el.driveFolderPath.textContent = names.join(' / ');
+    }
+    if (el.btnDriveFolderUp) {
+      el.btnDriveFolderUp.hidden = stack.length === 0;
+    }
+  }
+
+  function loadFolderPickerLevel() {
+    var api = driveApi();
+    var current = currentPickerFolder();
+    if (!api || !el.driveFolderList) {
+      return;
+    }
+    el.driveFolderList.innerHTML = '';
+    if (el.driveFolderEmpty) {
+      el.driveFolderEmpty.hidden = true;
+      el.driveFolderEmpty.textContent = 'A carregar…';
+      el.driveFolderEmpty.hidden = false;
+    }
+    renderFolderPickerPath();
+    api.listChildFolders(current.id === 'root' ? 'root' : current.id)
+      .then(function (folders) {
+        el.driveFolderList.innerHTML = '';
+        if (!folders || folders.length === 0) {
+          if (el.driveFolderEmpty) {
+            el.driveFolderEmpty.textContent = 'Sem subpastas aqui. Podes usar esta pasta.';
+            el.driveFolderEmpty.hidden = false;
+          }
+          return;
+        }
+        if (el.driveFolderEmpty) {
+          el.driveFolderEmpty.hidden = true;
+        }
+        var i;
+        for (i = 0; i < folders.length; i++) {
+          (function (folder) {
+            var li = document.createElement('li');
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'drive-folder-item';
+            btn.textContent = '📁 ' + folder.name;
+            btn.addEventListener('click', function () {
+              state.folderPickerStack.push({ id: folder.id, name: folder.name });
+              loadFolderPickerLevel();
+            });
+            li.appendChild(btn);
+            el.driveFolderList.appendChild(li);
+          })(folders[i]);
+        }
+      })
+      .catch(function (err) {
+        if (el.driveFolderEmpty) {
+          el.driveFolderEmpty.textContent = err && err.message ? err.message : String(err);
+          el.driveFolderEmpty.hidden = false;
+        }
+        setDriveStatus(err && err.message ? err.message : String(err), true);
+      });
+  }
+
+  function openFolderPicker() {
+    var api = driveApi();
+    if (!api || !api.isConnected()) {
+      connectDriveAndPickFolder();
+      return;
+    }
+    state.folderPickerStack = [];
+    if (el.driveFolderModal) {
+      el.driveFolderModal.hidden = false;
+    }
+    loadFolderPickerLevel();
+  }
+
+  function useCurrentPickerFolder() {
+    var api = driveApi();
+    var current = currentPickerFolder();
+    if (!api) {
+      return;
+    }
+    if (current.id === 'root') {
+      if (!window.confirm('Usar a raiz «O Meu Drive»? Pode ter muitos ficheiros. Preferes uma subpasta?')) {
+        return;
+      }
+    }
+    api.setSelectedFolder(current.id === 'root' ? 'root' : current.id, current.name);
+    closeFolderPicker();
+    setDriveStatus('Pasta «' + current.name + '» seleccionada. A sincronizar…', false);
+    refreshDriveConnectionUi();
+    syncDriveFolder().catch(function () {
+      /* status já actualizado */
+    });
+  }
+
+  function folderPickerGoUp() {
+    if (state.folderPickerStack && state.folderPickerStack.length > 0) {
+      state.folderPickerStack.pop();
+      loadFolderPickerLevel();
+    }
   }
 
   function parseDriveFilename(name) {
@@ -2042,11 +2217,20 @@
     if (el.btnDriveReupload) {
       el.btnDriveReupload.addEventListener('click', uploadCurrentCifraToDrive);
     }
+    if (el.btnDriveMain) {
+      el.btnDriveMain.addEventListener('click', connectDriveAndPickFolder);
+    }
+    if (el.btnDriveGear) {
+      el.btnDriveGear.addEventListener('click', function () {
+        var open = el.driveSettings && el.driveSettings.hidden;
+        setDriveSettingsOpen(!!open);
+        if (open) {
+          fillDriveConfigFields();
+        }
+      });
+    }
     if (el.btnDriveSaveConfig) {
       el.btnDriveSaveConfig.addEventListener('click', saveDriveConfigFromForm);
-    }
-    if (el.btnDriveConnect) {
-      el.btnDriveConnect.addEventListener('click', connectDrive);
     }
     if (el.btnDriveDisconnect) {
       el.btnDriveDisconnect.addEventListener('click', disconnectDrive);
@@ -2056,6 +2240,22 @@
         syncDriveFolder().catch(function () {
           /* status já actualizado */
         });
+      });
+    }
+    if (el.btnDriveFolderClose) {
+      el.btnDriveFolderClose.addEventListener('click', closeFolderPicker);
+    }
+    if (el.btnDriveFolderUp) {
+      el.btnDriveFolderUp.addEventListener('click', folderPickerGoUp);
+    }
+    if (el.btnDriveFolderUse) {
+      el.btnDriveFolderUse.addEventListener('click', useCurrentPickerFolder);
+    }
+    if (el.driveFolderModal) {
+      el.driveFolderModal.addEventListener('click', function (ev) {
+        if (ev.target === el.driveFolderModal) {
+          closeFolderPicker();
+        }
       });
     }
 
@@ -2099,12 +2299,14 @@
     registerServiceWorker();
 
     if (window.location.search && window.location.search.indexOf('drive=connected') !== -1) {
-      if (el.drivePanel && typeof el.drivePanel.open !== 'undefined') {
-        el.drivePanel.open = true;
-      }
       setDriveStatus('Conta Google ligada com sucesso.', false);
       if (window.history && typeof window.history.replaceState === 'function') {
         window.history.replaceState({}, '', './index.html');
+      }
+      refreshDriveConnectionUi();
+      var apiBoot = driveApi();
+      if (apiBoot && apiBoot.consumePickAfterLogin && apiBoot.consumePickAfterLogin()) {
+        openFolderPicker();
       }
     }
 

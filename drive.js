@@ -12,12 +12,14 @@
 
   var LS_CLIENT_ID = 'cifras_drive_client_id_v1';
   var LS_FOLDER_ID = 'cifras_drive_folder_id_v1';
+  var LS_FOLDER_NAME = 'cifras_drive_folder_name_v1';
   var LS_ACCESS = 'cifras_drive_access_token_v1';
   var LS_EXPIRES = 'cifras_drive_expires_at_v1';
   var LS_REFRESH = 'cifras_drive_refresh_token_v1';
   var LS_EMAIL = 'cifras_drive_email_v1';
   var LS_VERIFIER = 'cifras_drive_pkce_verifier_v1';
   var LS_STATE = 'cifras_drive_oauth_state_v1';
+  var LS_PICK_AFTER = 'cifras_drive_pick_after_login_v1';
 
   function storageGet(key) {
     try {
@@ -94,7 +96,7 @@
     return extractFolderId(fileConfig().FOLDER_ID);
   }
 
-  function setConfig(clientId, folderId) {
+  function setConfig(clientId, folderId, folderName) {
     var c = clientId == null ? '' : String(clientId).replace(/^\s+|\s+$/g, '');
     var f = folderId == null ? '' : String(folderId).replace(/^\s+|\s+$/g, '');
     if (c) {
@@ -104,9 +106,44 @@
     }
     if (f) {
       storageSet(LS_FOLDER_ID, extractFolderId(f) || f);
-    } else {
+      if (folderName != null && String(folderName).replace(/^\s+|\s+$/g, '')) {
+        storageSet(LS_FOLDER_NAME, String(folderName).replace(/^\s+|\s+$/g, ''));
+      }
+    } else if (folderId === '' || folderId === null) {
       storageRemove(LS_FOLDER_ID);
+      storageRemove(LS_FOLDER_NAME);
     }
+  }
+
+  function setSelectedFolder(folderId, folderName) {
+    var id = extractFolderId(folderId);
+    if (!id) {
+      storageRemove(LS_FOLDER_ID);
+      storageRemove(LS_FOLDER_NAME);
+      return;
+    }
+    storageSet(LS_FOLDER_ID, id);
+    if (folderName) {
+      storageSet(LS_FOLDER_NAME, String(folderName).replace(/^\s+|\s+$/g, ''));
+    }
+  }
+
+  function getFolderName() {
+    return storageGet(LS_FOLDER_NAME) || '';
+  }
+
+  function setPickAfterLogin(enabled) {
+    if (enabled) {
+      storageSet(LS_PICK_AFTER, '1');
+    } else {
+      storageRemove(LS_PICK_AFTER);
+    }
+  }
+
+  function consumePickAfterLogin() {
+    var v = storageGet(LS_PICK_AFTER);
+    storageRemove(LS_PICK_AFTER);
+    return v === '1';
   }
 
   function appBasePath() {
@@ -418,6 +455,64 @@
     });
   }
 
+  function listChildFolders(parentId) {
+    var parent = parentId ? String(parentId) : 'root';
+    var collected = [];
+
+    function page(pageToken) {
+      var q = "'" + parent + "' in parents and trashed = false and " +
+        "mimeType = 'application/vnd.google-apps.folder'";
+      var url = DRIVE_API + '/files?q=' + encodeURIComponent(q) +
+        '&fields=' + encodeURIComponent('nextPageToken,files(id,name)') +
+        '&orderBy=name&pageSize=100' +
+        '&spaces=drive&supportsAllDrives=true&includeItemsFromAllDrives=true';
+      if (pageToken) {
+        url += '&pageToken=' + encodeURIComponent(pageToken);
+      }
+      return driveFetch(url).then(function (res) {
+        return res.json().then(function (data) {
+          if (!res.ok) {
+            var msg = (data && data.error && data.error.message) || ('HTTP ' + res.status);
+            throw new Error(String(msg));
+          }
+          var files = (data && data.files) || [];
+          var i;
+          for (i = 0; i < files.length; i++) {
+            if (files[i] && files[i].id) {
+              collected.push({
+                id: files[i].id,
+                name: files[i].name || '(sem nome)'
+              });
+            }
+          }
+          if (data.nextPageToken) {
+            return page(data.nextPageToken);
+          }
+          return collected;
+        });
+      });
+    }
+
+    return page(null);
+  }
+
+  function getFileMeta(fileId) {
+    if (!fileId) {
+      return Promise.reject(new Error('fileId em falta.'));
+    }
+    var url = DRIVE_API + '/files/' + encodeURIComponent(fileId) +
+      '?fields=id,name,mimeType&supportsAllDrives=true';
+    return driveFetch(url).then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok) {
+          var msg = (data && data.error && data.error.message) || ('HTTP ' + res.status);
+          throw new Error(String(msg));
+        }
+        return data;
+      });
+    });
+  }
+
   function listTxtFiles(folderId) {
     var fid = extractFolderId(folderId || getFolderId());
     if (!fid) {
@@ -629,7 +724,11 @@
     SCOPE: SCOPE,
     getClientId: getClientId,
     getFolderId: getFolderId,
+    getFolderName: getFolderName,
     setConfig: setConfig,
+    setSelectedFolder: setSelectedFolder,
+    setPickAfterLogin: setPickAfterLogin,
+    consumePickAfterLogin: consumePickAfterLogin,
     extractFolderId: extractFolderId,
     getRedirectUri: getRedirectUri,
     isConnected: isConnected,
@@ -638,6 +737,8 @@
     logout: logout,
     handleOAuthCallback: handleOAuthCallback,
     ensureAccessToken: ensureAccessToken,
+    listChildFolders: listChildFolders,
+    getFileMeta: getFileMeta,
     listTxtFiles: listTxtFiles,
     downloadFile: downloadFile,
     uploadTxt: uploadTxt,
