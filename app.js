@@ -597,8 +597,11 @@
     }
     el.driveClientId.value = api.getClientId() || '';
     if (el.driveRedirectHint) {
+      var origin = api.getAppOrigin ? api.getAppOrigin() : window.location.origin;
       el.driveRedirectHint.textContent =
-        'Redirect URI no Google Cloud: ' + api.getRedirectUri();
+        'No Google Cloud → Client OAuth Web: adiciona este origin em «Authorized JavaScript origins»: ' +
+        origin +
+        ' (não é preciso client_secret; o login usa GIS Token / popup).';
     }
   }
 
@@ -656,7 +659,7 @@
         false
       );
     } else {
-      setDriveStatus('Carrega «Ligar Drive» para autorizar e escolher a pasta das cifras.', false);
+      setDriveStatus('Carrega «Ligar Drive» (popup Google) e escolhe a pasta das cifras.', false);
     }
   }
 
@@ -693,15 +696,16 @@
       openFolderPicker();
       return;
     }
-    api.setPickAfterLogin(true);
-    setDriveStatus('A redirecionar para o Google…', false);
+    setDriveStatus('A abrir login Google…', false);
     try {
-      api.beginLogin().catch(function (err) {
-        api.setPickAfterLogin(false);
+      api.beginLogin().then(function () {
+        refreshDriveConnectionUi();
+        setDriveStatus('Conta ligada. Escolhe a pasta das cifras.', false);
+        openFolderPicker();
+      }).catch(function (err) {
         setDriveStatus(err && err.message ? err.message : String(err), true);
       });
     } catch (err) {
-      api.setPickAfterLogin(false);
       setDriveStatus(err && err.message ? err.message : String(err), true);
     }
   }
@@ -2304,15 +2308,14 @@
     registerServiceWorker();
 
     if (window.location.search && window.location.search.indexOf('drive=connected') !== -1) {
-      setDriveStatus('Conta Google ligada com sucesso.', false);
       if (window.history && typeof window.history.replaceState === 'function') {
         window.history.replaceState({}, '', './index.html');
       }
-      refreshDriveConnectionUi();
-      var apiBoot = driveApi();
-      if (apiBoot && apiBoot.consumePickAfterLogin && apiBoot.consumePickAfterLogin()) {
-        openFolderPicker();
-      }
+    }
+
+    var apiBoot = driveApi();
+    if (apiBoot && typeof apiBoot.preloadAuth === 'function') {
+      apiBoot.preloadAuth();
     }
 
     /* Tentar sync automático na abertura (não bloqueia UI) */
