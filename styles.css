@@ -391,6 +391,80 @@ body {
   vertical-align: middle;
 }
 
+.song-list-badge-drive {
+  background: #2f5d9f;
+  color: #fff;
+}
+
+html[data-theme="dark"] .song-list-badge-drive {
+  background: #4a7ec7;
+  color: #0a0a0a;
+}
+
+/* —— Google Drive panel —— */
+.drive-panel {
+  margin: 0 0 14px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-list);
+}
+
+.drive-panel-summary {
+  cursor: pointer;
+  padding: 10px 12px;
+  font-weight: 600;
+  list-style: none;
+}
+
+.drive-panel-summary::-webkit-details-marker {
+  display: none;
+}
+
+.drive-panel-body {
+  padding: 0 12px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.drive-help {
+  margin: 10px 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.drive-help code {
+  font-size: 0.82em;
+  word-break: break-all;
+}
+
+.drive-actions {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+  margin: 8px 0 4px;
+}
+
+.drive-actions .btn {
+  margin: 4px 8px 4px 0;
+}
+
+.drive-status {
+  margin: 6px 0 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  min-height: 1.2em;
+}
+
+.drive-status.is-error {
+  color: #a33a3a;
+}
+
+html[data-theme="dark"] .drive-status.is-error {
+  color: #f0a0a0;
+}
+
 .song-local-actions {
   display: -webkit-flex;
   display: flex;

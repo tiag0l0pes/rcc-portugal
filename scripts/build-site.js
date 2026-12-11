@@ -16,6 +16,9 @@ var STATIC_FILES = [
   'index.html',
   'styles.css',
   'app.js',
+  'drive.js',
+  'drive-config.js',
+  'oauth-callback.html',
   'manifest.json',
   'sw.js'
 ];

@@ -2,7 +2,7 @@
    Cache-first para app shell; network-first com fallback para cifras.json
    Vendor Tesseract: cache-first on-demand (não no install, ficheiros grandes)
 */
-var CACHE_VERSION = 'cifras-v4';
+var CACHE_VERSION = 'cifras-v5';
 var SHELL_CACHE = CACHE_VERSION + '-shell';
 var DATA_CACHE = CACHE_VERSION + '-data';
 var VENDOR_CACHE = CACHE_VERSION + '-vendor';
@@ -12,6 +12,9 @@ var SHELL_ASSETS = [
   './index.html',
   './styles.css',
   './app.js',
+  './drive.js',
+  './drive-config.js',
+  './oauth-callback.html',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png'
