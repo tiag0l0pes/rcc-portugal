@@ -67,6 +67,34 @@
 
   <main id="app-main" class="app-main">
     <section id="view-list" class="view view-list">
+      <details id="drive-panel" class="drive-panel">
+        <summary class="drive-panel-summary">Google Drive</summary>
+        <div class="drive-panel-body">
+          <p class="drive-help">
+            Fonte extra de cifras <code>.txt</code> numa pasta Drive (além do repositório GitHub e das cifras locais OCR).
+            O âmbito OAuth é <code>https://www.googleapis.com/auth/drive</code>, necessário para listar e actualizar
+            ficheiros <code>.txt</code> já existentes na pasta. Em Google Cloud, se o ecrã de consentimento estiver
+            em <strong>Testing</strong>, o teu email tem de estar em <strong>Test users</strong>; os tokens podem
+            exigir nova autorização periodicamente.
+          </p>
+          <p class="drive-help drive-redirect" id="drive-redirect-hint"></p>
+
+          <label class="import-field-label" for="drive-client-id">OAuth Client ID</label>
+          <input type="text" id="drive-client-id" class="import-input" autocomplete="off" spellcheck="false" placeholder="….apps.googleusercontent.com">
+
+          <label class="import-field-label" for="drive-folder-id">Folder ID ou URL da pasta</label>
+          <input type="text" id="drive-folder-id" class="import-input" autocomplete="off" spellcheck="false" placeholder="ID ou https://drive.google.com/drive/folders/…">
+
+          <div class="drive-actions">
+            <button type="button" id="btn-drive-save-config" class="btn btn-compact">Guardar definições</button>
+            <button type="button" id="btn-drive-connect" class="btn btn-compact btn-sync">Ligar Google</button>
+            <button type="button" id="btn-drive-disconnect" class="btn btn-compact" hidden>Sair</button>
+            <button type="button" id="btn-drive-sync" class="btn btn-compact">Sincronizar Drive</button>
+          </div>
+          <p id="drive-status" class="drive-status" aria-live="polite"></p>
+        </div>
+      </details>
+
       <ul id="song-list" class="song-list"></ul>
       <p id="empty-list" class="empty-state" hidden>Nenhuma cifra encontrada. Sincroniza para carregar do repositório.</p>
     </section>
@@ -76,7 +104,11 @@
       <div id="song-local-actions" class="song-local-actions" hidden>
         <button type="button" id="btn-export-txt" class="btn btn-compact">Copiar .txt</button>
         <button type="button" id="btn-download-txt" class="btn btn-compact">Exportar .txt</button>
+        <button type="button" id="btn-upload-drive" class="btn btn-compact">Guardar no Drive</button>
         <button type="button" id="btn-delete-local" class="btn btn-compact btn-danger">Apagar local</button>
+      </div>
+      <div id="song-drive-actions" class="song-local-actions" hidden>
+        <button type="button" id="btn-drive-reupload" class="btn btn-compact">Actualizar no Drive</button>
       </div>
       <div id="song-body-wrap" class="song-body-wrap">
         <pre id="song-body" class="song-body"></pre>
@@ -117,6 +149,8 @@
     </section>
   </main>
 
+  <script src="./drive-config.js"></script>
+  <script src="./drive.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

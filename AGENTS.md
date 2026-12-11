@@ -14,6 +14,11 @@ Aplicação web estática (PWA) alojada em GitHub Pages para consultar cifras de
 - **Persistência dupla:** Além do Service Worker, guardar sempre o conteúdo de `cifras.json` e a data da última sincronização em `localStorage` (com fallback seguro em `try/catch`), pois o iOS 12 pode limpar caches do Service Worker se houver falta de espaço.
 - **Controlo explícito:** Incluir botão visível **"Sincronizar / Guardar Offline"** que força a leitura atualizada de `./cifras.json?t=<timestamp>`, grava no `localStorage` e atualiza o estado visual (ex.: "Guardadas X cifras offline em DD/MM/AAAA HH:MM").
 - **Cifras locais (OCR):** Entradas extraídas de imagem ficam em `localStorage` (`cifras_local_v1`), separadas do catálogo do repo, e sobrevivem ao sync. Motor OCR: Tesseract.js vendido em `./vendor/tesseract/` (carregamento on-demand). Exportar/copiar `.txt` para depois adicionar a `cifras/` no repositório.
+- **Google Drive (terceira fonte):** Ler/escrever `.txt` numa pasta configurável, ao lado do repo e das cifras locais.
+  - OAuth 2.0 Authorization Code + PKCE (redirect full-page para `./oauth-callback.html`), sem `client_secret`. Scope: `https://www.googleapis.com/auth/drive`.
+  - Módulo `./drive.js` + defaults opcionais em `./drive-config.js` (ver `drive-config.example.js`). Client ID e Folder ID também editáveis na UI (`localStorage`).
+  - Cache offline: `cifras_drive_v1` + `cifras_drive_sync_at_v1`. Badge `drive` na lista; **Guardar no Drive** nas cifras locais; **Sincronizar Drive** / incluído no **Sincronizar Offline** se ligado.
+  - Em Google Cloud: activar Drive API; OAuth client Web; origin GitHub Pages; redirect `https://<user>.github.io/<repo>/oauth-callback.html`. Em consent **Testing**, o email tem de estar em Test users.
 
 ## Regras de Domínio (Cifras e Transposição)
 - **Formato dos ficheiros:** Ficheiros `.txt` dentro da pasta `./cifras/`.

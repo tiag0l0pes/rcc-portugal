@@ -4,7 +4,9 @@
   /* —— Constantes —— */
   var STORAGE_CIFRAS = 'cifras_data_v1';
   var STORAGE_LOCAL_CIFRAS = 'cifras_local_v1';
+  var STORAGE_DRIVE_CIFRAS = 'cifras_drive_v1';
   var STORAGE_SYNC_AT = 'cifras_sync_at_v1';
+  var STORAGE_DRIVE_SYNC_AT = 'cifras_drive_sync_at_v1';
   var STORAGE_THEME = 'cifras_theme_v1';
   var STORAGE_TRANSPOSE = 'cifras_transpose_v1';
   var STORAGE_FONT = 'cifras_font_v1';
@@ -265,9 +267,11 @@
   /* —— Estado —— */
   var state = {
     repoCifras: [],
+    driveCifras: [],
     localCifras: [],
     cifras: [],
     syncAt: null,
+    driveSyncAt: null,
     theme: 'dark',
     view: 'list',
     currentId: null,
@@ -276,7 +280,8 @@
     twoColumns: false,
     searchQuery: '',
     transposeMap: {},
-    ocrBusy: false
+    ocrBusy: false,
+    driveBusy: false
   };
 
   var tesseractLoadPromise = null;
@@ -316,7 +321,10 @@
     el.songLocalActions = document.getElementById('song-local-actions');
     el.btnExportTxt = document.getElementById('btn-export-txt');
     el.btnDownloadTxt = document.getElementById('btn-download-txt');
+    el.btnUploadDrive = document.getElementById('btn-upload-drive');
     el.btnDeleteLocal = document.getElementById('btn-delete-local');
+    el.songDriveActions = document.getElementById('song-drive-actions');
+    el.btnDriveReupload = document.getElementById('btn-drive-reupload');
     el.songBodyWrap = document.getElementById('song-body-wrap');
     el.songBody = document.getElementById('song-body');
     el.songBodyCol2 = document.getElementById('song-body-col2');
@@ -332,6 +340,15 @@
     el.btnImportCancel = document.getElementById('btn-import-cancel');
     el.btnImportCopy = document.getElementById('btn-import-copy');
     el.btnImportSave = document.getElementById('btn-import-save');
+    el.drivePanel = document.getElementById('drive-panel');
+    el.driveClientId = document.getElementById('drive-client-id');
+    el.driveFolderId = document.getElementById('drive-folder-id');
+    el.driveRedirectHint = document.getElementById('drive-redirect-hint');
+    el.btnDriveSaveConfig = document.getElementById('btn-drive-save-config');
+    el.btnDriveConnect = document.getElementById('btn-drive-connect');
+    el.btnDriveDisconnect = document.getElementById('btn-drive-disconnect');
+    el.btnDriveSync = document.getElementById('btn-drive-sync');
+    el.driveStatus = document.getElementById('drive-status');
   }
 
   function updateSongLayoutClass() {
@@ -402,13 +419,22 @@
 
   function updateSyncStatus() {
     var repoCount = state.repoCifras.length;
+    var driveCount = state.driveCifras.length;
     var localCount = state.localCifras.length;
-    var localPart = localCount > 0 ? ' + ' + localCount + ' locais' : '';
+    var parts = [];
+    parts.push(repoCount + ' do repo');
+    if (driveCount > 0) {
+      parts.push(driveCount + ' do Drive');
+    }
+    if (localCount > 0) {
+      parts.push(localCount + ' locais');
+    }
+    var joined = parts.join(' + ');
     if (state.syncAt) {
-      el.syncStatus.textContent = 'Guardadas ' + repoCount + ' do repo' + localPart +
+      el.syncStatus.textContent = 'Guardadas ' + joined +
         ' offline em ' + formatDateTime(state.syncAt);
-    } else if (repoCount > 0 || localCount > 0) {
-      el.syncStatus.textContent = repoCount + ' do repo' + localPart +
+    } else if (repoCount > 0 || driveCount > 0 || localCount > 0) {
+      el.syncStatus.textContent = joined +
         ' em memória (ainda sem sincronização registada)';
     } else {
       el.syncStatus.textContent = 'Sem cifras offline. Carrega "Sincronizar Offline".';
@@ -482,12 +508,17 @@
     });
   }
 
-  function mergeCifras(repo, local) {
+  function mergeCifras(repo, drive, local) {
     var result = [];
     var i;
     if (Array.isArray(repo)) {
       for (i = 0; i < repo.length; i++) {
         result.push(repo[i]);
+      }
+    }
+    if (Array.isArray(drive)) {
+      for (i = 0; i < drive.length; i++) {
+        result.push(drive[i]);
       }
     }
     if (Array.isArray(local)) {
@@ -500,8 +531,182 @@
   }
 
   function refreshMergedCifras() {
-    state.cifras = mergeCifras(state.repoCifras, state.localCifras);
+    state.cifras = mergeCifras(state.repoCifras, state.driveCifras, state.localCifras);
     updateSyncStatus();
+  }
+
+  function loadDriveCifrasFromStorage() {
+    var raw = storageGet(STORAGE_DRIVE_CIFRAS);
+    var syncAt = storageGet(STORAGE_DRIVE_SYNC_AT);
+    if (!raw) {
+      return { cifras: [], syncAt: null };
+    }
+    try {
+      var parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) {
+        return { cifras: [], syncAt: null };
+      }
+      return { cifras: parsed, syncAt: syncAt || null };
+    } catch (e) {
+      return { cifras: [], syncAt: null };
+    }
+  }
+
+  function saveDriveCifrasToStorage(cifras, syncAt) {
+    storageSet(STORAGE_DRIVE_CIFRAS, JSON.stringify(cifras));
+    if (syncAt) {
+      storageSet(STORAGE_DRIVE_SYNC_AT, syncAt);
+    }
+  }
+
+  function applyDriveCifras(cifras, syncAt) {
+    state.driveCifras = Array.isArray(cifras) ? cifras : [];
+    state.driveSyncAt = syncAt || null;
+    refreshMergedCifras();
+  }
+
+  function driveApi() {
+    return window.CifrasDrive || null;
+  }
+
+  function setDriveStatus(msg, isError) {
+    if (!el.driveStatus) {
+      return;
+    }
+    el.driveStatus.textContent = msg || '';
+    if (isError) {
+      el.driveStatus.className = 'drive-status is-error';
+    } else {
+      el.driveStatus.className = 'drive-status';
+    }
+  }
+
+  function fillDriveConfigFields() {
+    var api = driveApi();
+    if (!api || !el.driveClientId || !el.driveFolderId) {
+      return;
+    }
+    el.driveClientId.value = api.getClientId() || '';
+    el.driveFolderId.value = api.getFolderId() || '';
+    if (el.driveRedirectHint) {
+      el.driveRedirectHint.textContent =
+        'Redirect URI a registar no Google Cloud: ' + api.getRedirectUri();
+    }
+  }
+
+  function refreshDriveConnectionUi() {
+    var api = driveApi();
+    fillDriveConfigFields();
+    if (!api) {
+      setDriveStatus('Módulo Drive não carregou.', true);
+      if (el.btnDriveConnect) {
+        el.btnDriveConnect.hidden = true;
+      }
+      if (el.btnDriveDisconnect) {
+        el.btnDriveDisconnect.hidden = true;
+      }
+      return;
+    }
+    var connected = api.isConnected();
+    if (el.btnDriveConnect) {
+      el.btnDriveConnect.hidden = connected;
+    }
+    if (el.btnDriveDisconnect) {
+      el.btnDriveDisconnect.hidden = !connected;
+    }
+    if (connected) {
+      var email = api.getStoredEmail();
+      var when = state.driveSyncAt ? (' · sync ' + formatDateTime(state.driveSyncAt)) : '';
+      setDriveStatus(
+        'Ligado' + (email ? (': ' + email) : '') +
+        ' · ' + state.driveCifras.length + ' cifras em cache' + when,
+        false
+      );
+    } else {
+      setDriveStatus('Não ligado. Guarda Client ID + Folder ID e carrega "Ligar Google".', false);
+    }
+  }
+
+  function saveDriveConfigFromForm() {
+    var api = driveApi();
+    if (!api) {
+      setDriveStatus('Módulo Drive não carregou.', true);
+      return;
+    }
+    api.setConfig(
+      el.driveClientId ? el.driveClientId.value : '',
+      el.driveFolderId ? el.driveFolderId.value : ''
+    );
+    fillDriveConfigFields();
+    setDriveStatus('Definições guardadas neste dispositivo.', false);
+  }
+
+  function connectDrive() {
+    var api = driveApi();
+    if (!api) {
+      setDriveStatus('Módulo Drive não carregou.', true);
+      return;
+    }
+    saveDriveConfigFromForm();
+    setDriveStatus('A redirecionar para o Google…', false);
+    api.beginLogin().catch(function (err) {
+      setDriveStatus(err && err.message ? err.message : String(err), true);
+    });
+  }
+
+  function disconnectDrive() {
+    var api = driveApi();
+    if (!api) {
+      return;
+    }
+    api.logout();
+    refreshDriveConnectionUi();
+  }
+
+  function parseDriveFilename(name) {
+    var base = String(name || '').replace(/\.txt$/i, '');
+    var sep = ' - ';
+    var idx = base.indexOf(sep);
+    if (idx === -1) {
+      return { artist: '', title: base };
+    }
+    return {
+      artist: base.substring(0, idx).replace(/^\s+|\s+$/g, ''),
+      title: base.substring(idx + sep.length).replace(/^\s+|\s+$/g, '')
+    };
+  }
+
+  function syncDriveFolder() {
+    var api = driveApi();
+    if (!api) {
+      return Promise.reject(new Error('Módulo Drive não carregou.'));
+    }
+    if (!api.isConnected()) {
+      return Promise.reject(new Error('Liga a conta Google primeiro.'));
+    }
+    if (!api.getFolderId()) {
+      return Promise.reject(new Error('Folder ID em falta.'));
+    }
+    state.driveBusy = true;
+    setDriveStatus('A sincronizar pasta Drive…', false);
+    return api.syncFolderToCifras(api.getFolderId(), parseDriveFilename)
+      .then(function (cifras) {
+        var syncAt = new Date().toISOString();
+        saveDriveCifrasToStorage(cifras, syncAt);
+        applyDriveCifras(cifras, syncAt);
+        if (state.view === 'list') {
+          renderList();
+        }
+        state.driveBusy = false;
+        refreshDriveConnectionUi();
+        return cifras;
+      })
+      .catch(function (err) {
+        state.driveBusy = false;
+        refreshDriveConnectionUi();
+        setDriveStatus(err && err.message ? err.message : String(err), true);
+        return Promise.reject(err);
+      });
   }
 
   /* —— Transposição persistente por música —— */
@@ -899,6 +1104,10 @@
     return !!(cifra && (cifra.source === 'local' || (cifra.id && String(cifra.id).indexOf('local-') === 0)));
   }
 
+  function isDriveCifra(cifra) {
+    return !!(cifra && (cifra.source === 'drive' || (cifra.id && String(cifra.id).indexOf('drive-') === 0)));
+  }
+
   function renderList() {
     var items = filteredCifras();
     el.songList.innerHTML = '';
@@ -917,9 +1126,12 @@
         btn.type = 'button';
         btn.className = 'song-list-item';
         btn.setAttribute('data-id', cifra.id);
-        var badge = isLocalCifra(cifra)
-          ? '<span class="song-list-badge">local</span>'
-          : '';
+        var badge = '';
+        if (isLocalCifra(cifra)) {
+          badge = '<span class="song-list-badge">local</span>';
+        } else if (isDriveCifra(cifra)) {
+          badge = '<span class="song-list-badge song-list-badge-drive">drive</span>';
+        }
         btn.innerHTML =
           '<span class="song-list-title">' + escapeHtml(cifra.title || cifra.id) + badge + '</span>' +
           '<span class="song-list-artist">' + escapeHtml(cifra.artist || '—') + '</span>';
@@ -984,10 +1196,16 @@
   }
 
   function updateLocalActionsVisibility(cifra) {
-    if (!el.songLocalActions) {
-      return;
+    if (el.songLocalActions) {
+      el.songLocalActions.hidden = !(cifra && isLocalCifra(cifra));
     }
-    el.songLocalActions.hidden = !(cifra && isLocalCifra(cifra));
+    if (el.songDriveActions) {
+      el.songDriveActions.hidden = !(cifra && isDriveCifra(cifra));
+    }
+    if (el.btnUploadDrive) {
+      var api = driveApi();
+      el.btnUploadDrive.hidden = !(cifra && isLocalCifra(cifra) && api && api.isConnected() && api.getFolderId());
+    }
   }
 
   function openSong(id) {
@@ -1089,6 +1307,8 @@
 
     var url = CIFRAS_URL + '?t=' + String(Date.now());
     var syncAt = new Date().toISOString();
+    var api = driveApi();
+    var shouldSyncDrive = !!(api && api.isConnected() && api.getFolderId());
 
     return fetch(url, { cache: 'no-store' })
       .then(function (res) {
@@ -1101,8 +1321,22 @@
         var cifras = Array.isArray(data) ? data : (data && data.cifras ? data.cifras : []);
         saveCifrasToStorage(cifras, syncAt);
         applyRepoCifras(cifras, syncAt);
-        el.btnSync.classList.remove('is-busy');
-        el.btnSync.textContent = 'Sincronizar Offline';
+        if (!shouldSyncDrive) {
+          el.btnSync.classList.remove('is-busy');
+          el.btnSync.textContent = 'Sincronizar Offline';
+          return null;
+        }
+        el.syncStatus.textContent = 'Repo OK. A sincronizar Google Drive…';
+        return syncDriveFolder().then(function () {
+          el.btnSync.classList.remove('is-busy');
+          el.btnSync.textContent = 'Sincronizar Offline';
+          updateSyncStatus();
+        }).catch(function (driveErr) {
+          el.btnSync.classList.remove('is-busy');
+          el.btnSync.textContent = 'Sincronizar Offline';
+          updateSyncStatus();
+          console.warn('Drive sync failed:', driveErr);
+        });
       })
       .catch(function (err) {
         el.btnSync.classList.remove('is-busy');
@@ -1162,6 +1396,11 @@
       }
       for (i = 0; i < state.repoCifras.length; i++) {
         if (state.repoCifras[i].id === candidate) {
+          return true;
+        }
+      }
+      for (i = 0; i < state.driveCifras.length; i++) {
+        if (state.driveCifras[i].id === candidate) {
           return true;
         }
       }
@@ -1269,6 +1508,93 @@
     delete state.transposeMap[cifra.id];
     saveTransposeMap();
     showList();
+  }
+
+  function uploadCurrentCifraToDrive() {
+    var api = driveApi();
+    var cifra = findCifraById(state.currentId);
+    if (!api || !cifra) {
+      return;
+    }
+    if (!api.isConnected()) {
+      window.alert('Liga a conta Google nas definições Drive.');
+      return;
+    }
+    if (!api.getFolderId()) {
+      window.alert('Define o Folder ID nas definições Drive.');
+      return;
+    }
+    if (!(isLocalCifra(cifra) || isDriveCifra(cifra))) {
+      return;
+    }
+
+    var filename = cifra.filename || buildFilename(cifra.artist, cifra.title);
+    var text = buildTxtExport(cifra.artist, cifra.title, cifra.content);
+    var fileId = cifra.driveFileId || null;
+
+    setDriveStatus('A enviar "' + filename + '" para o Drive…', false);
+    if (el.btnUploadDrive) {
+      el.btnUploadDrive.disabled = true;
+    }
+    if (el.btnDriveReupload) {
+      el.btnDriveReupload.disabled = true;
+    }
+
+    api.uploadTxt({
+      folderId: api.getFolderId(),
+      filename: filename,
+      content: text,
+      fileId: fileId
+    }).then(function (result) {
+      var entry = {
+        id: 'drive-' + result.id,
+        artist: cifra.artist || '',
+        title: cifra.title || filename.replace(/\.txt$/i, ''),
+        filename: result.name || filename,
+        content: cifra.content,
+        source: 'drive',
+        driveFileId: result.id,
+        modifiedTime: new Date().toISOString()
+      };
+      var next = [];
+      var replaced = false;
+      var i;
+      for (i = 0; i < state.driveCifras.length; i++) {
+        if (state.driveCifras[i].driveFileId === result.id ||
+            state.driveCifras[i].filename === entry.filename) {
+          next.push(entry);
+          replaced = true;
+        } else {
+          next.push(state.driveCifras[i]);
+        }
+      }
+      if (!replaced) {
+        next.push(entry);
+      }
+      var syncAt = new Date().toISOString();
+      saveDriveCifrasToStorage(next, syncAt);
+      applyDriveCifras(next, syncAt);
+      if (el.btnUploadDrive) {
+        el.btnUploadDrive.disabled = false;
+      }
+      if (el.btnDriveReupload) {
+        el.btnDriveReupload.disabled = false;
+      }
+      refreshDriveConnectionUi();
+      window.alert(result.created
+        ? 'Cifra criada no Google Drive.'
+        : 'Cifra actualizada no Google Drive.');
+      updateLocalActionsVisibility(findCifraById(state.currentId));
+    }).catch(function (err) {
+      if (el.btnUploadDrive) {
+        el.btnUploadDrive.disabled = false;
+      }
+      if (el.btnDriveReupload) {
+        el.btnDriveReupload.disabled = false;
+      }
+      refreshDriveConnectionUi();
+      window.alert(err && err.message ? err.message : String(err));
+    });
   }
 
   /* —— Import / OCR —— */
@@ -1710,6 +2036,28 @@
     if (el.btnDeleteLocal) {
       el.btnDeleteLocal.addEventListener('click', deleteCurrentLocalCifra);
     }
+    if (el.btnUploadDrive) {
+      el.btnUploadDrive.addEventListener('click', uploadCurrentCifraToDrive);
+    }
+    if (el.btnDriveReupload) {
+      el.btnDriveReupload.addEventListener('click', uploadCurrentCifraToDrive);
+    }
+    if (el.btnDriveSaveConfig) {
+      el.btnDriveSaveConfig.addEventListener('click', saveDriveConfigFromForm);
+    }
+    if (el.btnDriveConnect) {
+      el.btnDriveConnect.addEventListener('click', connectDrive);
+    }
+    if (el.btnDriveDisconnect) {
+      el.btnDriveDisconnect.addEventListener('click', disconnectDrive);
+    }
+    if (el.btnDriveSync) {
+      el.btnDriveSync.addEventListener('click', function () {
+        syncDriveFolder().catch(function () {
+          /* status já actualizado */
+        });
+      });
+    }
 
     var searchTimer = null;
     el.searchInput.addEventListener('input', function () {
@@ -1741,9 +2089,24 @@
 
     var stored = loadCifrasFromStorage();
     applyRepoCifras(stored.cifras, stored.syncAt);
+
+    var driveStored = loadDriveCifrasFromStorage();
+    applyDriveCifras(driveStored.cifras, driveStored.syncAt);
+
     showList();
     bindEvents();
+    refreshDriveConnectionUi();
     registerServiceWorker();
+
+    if (window.location.search && window.location.search.indexOf('drive=connected') !== -1) {
+      if (el.drivePanel && typeof el.drivePanel.open !== 'undefined') {
+        el.drivePanel.open = true;
+      }
+      setDriveStatus('Conta Google ligada com sucesso.', false);
+      if (window.history && typeof window.history.replaceState === 'function') {
+        window.history.replaceState({}, '', './index.html');
+      }
+    }
 
     /* Tentar sync automático na abertura (não bloqueia UI) */
     syncOffline();
