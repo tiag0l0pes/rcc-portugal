@@ -76,8 +76,10 @@
 
       <div id="drive-settings" class="drive-settings" hidden>
         <p class="drive-help">
-          O Client ID vem pré-configurado. Só precisas de o alterar se usares outro projecto Google Cloud.
-          Scope: <code>drive</code>. Em consent <strong>Testing</strong>, o email tem de estar em Test users.
+          O Client ID vem pré-configurado. Login via <strong>Google Identity Services</strong> (popup),
+          sem <code>client_secret</code>. Scope: <code>drive</code>. Em consent <strong>Testing</strong>,
+          o email tem de estar em Test users. Em Google Cloud, configura
+          <strong>Authorized JavaScript origins</strong> (o origin desta app).
         </p>
         <p class="drive-help" id="drive-redirect-hint"></p>
         <label class="import-field-label" for="drive-client-id">OAuth Client ID</label>
@@ -160,6 +162,8 @@
 
   <script src="./drive-config.js"></script>
   <script src="./drive.js"></script>
+  <!-- GIS pré-carregado para o popup de Ligar Drive não ser bloqueado no Chrome -->
+  <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="./app.js"></script>
 </body>
 </html>

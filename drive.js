@@ -1,10 +1,9 @@
-/* Google Drive OAuth (PKCE) + Drive API v3 — Safari iOS 12 / ES2017
-   Expõe window.CifrasDrive. Sem client_secret; sem SDKs pesados. */
+/* Google Drive + GIS Token Client + Drive API v3 — ES2017
+   Expõe window.CifrasDrive. Sem client_secret; access_token via popup GIS. */
 (function (global) {
   'use strict';
 
-  var AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
-  var TOKEN_URL = 'https://oauth2.googleapis.com/token';
+  var GSI_SRC = 'https://accounts.google.com/gsi/client';
   var DRIVE_API = 'https://www.googleapis.com/drive/v3';
   var DRIVE_UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
   var SCOPE = 'https://www.googleapis.com/auth/drive';
@@ -148,7 +147,6 @@
 
   function appBasePath() {
     var path = global.location.pathname || '/';
-    /* /repo/index.html → /repo/ ; /repo → /repo/ (GitHub Pages) */
     if (/\.html?$/i.test(path)) {
       var idxHtml = path.lastIndexOf('/');
       return idxHtml < 0 ? '/' : path.substring(0, idxHtml + 1);
@@ -160,137 +158,67 @@
   }
 
   function getRedirectUri() {
+    /* Mantido para documentação; o Token Client GIS não usa redirect de code. */
     return global.location.origin + appBasePath() + 'oauth-callback.html';
   }
 
-  function base64UrlEncode(bytes) {
-    var str = '';
-    var i;
-    for (i = 0; i < bytes.length; i++) {
-      str += String.fromCharCode(bytes[i]);
-    }
-    var b64 = btoa(str);
-    return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  function getAppOrigin() {
+    return global.location.origin;
   }
 
-  function randomBytes(n) {
-    var arr = new Uint8Array(n);
-    if (!global.crypto || typeof global.crypto.getRandomValues !== 'function') {
-      throw new Error('crypto.getRandomValues indisponível neste browser.');
-    }
-    global.crypto.getRandomValues(arr);
-    return arr;
-  }
+  var gsiLoadPromise = null;
+  var tokenClient = null;
+  var pendingTokenResolvers = null;
 
-  /**
-   * SHA-256 síncrono (UTF-8). Necessário para o redirect OAuth correr no mesmo
-   * clique do utilizador — Chrome/Edge bloqueiam location.href após await/subtle.
-   */
-  function sha256Utf8Sync(text) {
-    function rotr(n, x) {
-      return (x >>> n) | (x << (32 - n));
+  function loadGsiClient() {
+    if (global.google && global.google.accounts && global.google.accounts.oauth2) {
+      return Promise.resolve();
     }
-    function utf8Bytes(str) {
-      var out = [];
-      var i, c;
-      for (i = 0; i < str.length; i++) {
-        c = str.charCodeAt(i);
-        if (c < 0x80) {
-          out.push(c);
-        } else if (c < 0x800) {
-          out.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
-        } else if (c < 0xd800 || c >= 0xe000) {
-          out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
-        } else {
-          i += 1;
-          c = 0x10000 + (((c & 0x3ff) << 10) | (str.charCodeAt(i) & 0x3ff));
-          out.push(
-            0xf0 | (c >> 18),
-            0x80 | ((c >> 12) & 0x3f),
-            0x80 | ((c >> 6) & 0x3f),
-            0x80 | (c & 0x3f)
-          );
-        }
+    if (gsiLoadPromise) {
+      return gsiLoadPromise;
+    }
+    gsiLoadPromise = new Promise(function (resolve, reject) {
+      var existing = global.document.querySelector('script[data-cifras-gsi="1"]');
+      if (existing) {
+        var checks = 0;
+        var timer = global.setInterval(function () {
+          checks += 1;
+          if (global.google && global.google.accounts && global.google.accounts.oauth2) {
+            global.clearInterval(timer);
+            resolve();
+          } else if (checks > 100) {
+            global.clearInterval(timer);
+            reject(new Error('Google Identity Services não inicializou (timeout).'));
+          }
+        }, 50);
+        return;
       }
-      return out;
-    }
-
-    var K = [
-      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
-    ];
-    var H = [
-      0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-      0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
-    ];
-
-    var bytes = utf8Bytes(String(text));
-    var bitLen = bytes.length * 8;
-    bytes.push(0x80);
-    while ((bytes.length % 64) !== 56) {
-      bytes.push(0);
-    }
-    var hi = Math.floor(bitLen / 0x100000000);
-    var lo = bitLen >>> 0;
-    bytes.push((hi >>> 24) & 0xff, (hi >>> 16) & 0xff, (hi >>> 8) & 0xff, hi & 0xff);
-    bytes.push((lo >>> 24) & 0xff, (lo >>> 16) & 0xff, (lo >>> 8) & 0xff, lo & 0xff);
-
-    var i, j, t1, t2, a, b, c, d, e, f, g, h, w, ch, maj, s0, s1;
-    for (i = 0; i < bytes.length; i += 64) {
-      w = new Array(64);
-      for (j = 0; j < 16; j++) {
-        w[j] = (bytes[i + j * 4] << 24) | (bytes[i + j * 4 + 1] << 16) |
-          (bytes[i + j * 4 + 2] << 8) | bytes[i + j * 4 + 3];
-      }
-      for (j = 16; j < 64; j++) {
-        s0 = rotr(7, w[j - 15]) ^ rotr(18, w[j - 15]) ^ (w[j - 15] >>> 3);
-        s1 = rotr(17, w[j - 2]) ^ rotr(19, w[j - 2]) ^ (w[j - 2] >>> 10);
-        w[j] = (w[j - 16] + s0 + w[j - 7] + s1) >>> 0;
-      }
-      a = H[0]; b = H[1]; c = H[2]; d = H[3];
-      e = H[4]; f = H[5]; g = H[6]; h = H[7];
-      for (j = 0; j < 64; j++) {
-        s1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
-        ch = (e & f) ^ (~e & g);
-        t1 = (h + s1 + ch + K[j] + w[j]) >>> 0;
-        s0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
-        maj = (a & b) ^ (a & c) ^ (b & c);
-        t2 = (s0 + maj) >>> 0;
-        h = g; g = f; f = e;
-        e = (d + t1) >>> 0;
-        d = c; c = b; b = a;
-        a = (t1 + t2) >>> 0;
-      }
-      H[0] = (H[0] + a) >>> 0;
-      H[1] = (H[1] + b) >>> 0;
-      H[2] = (H[2] + c) >>> 0;
-      H[3] = (H[3] + d) >>> 0;
-      H[4] = (H[4] + e) >>> 0;
-      H[5] = (H[5] + f) >>> 0;
-      H[6] = (H[6] + g) >>> 0;
-      H[7] = (H[7] + h) >>> 0;
-    }
-
-    var digest = new Uint8Array(32);
-    for (i = 0; i < 8; i++) {
-      digest[i * 4] = (H[i] >>> 24) & 0xff;
-      digest[i * 4 + 1] = (H[i] >>> 16) & 0xff;
-      digest[i * 4 + 2] = (H[i] >>> 8) & 0xff;
-      digest[i * 4 + 3] = H[i] & 0xff;
-    }
-    return digest;
-  }
-
-  function createPkcePairSync() {
-    var verifier = base64UrlEncode(randomBytes(32));
-    var challenge = base64UrlEncode(sha256Utf8Sync(verifier));
-    return { verifier: verifier, challenge: challenge };
+      var s = global.document.createElement('script');
+      s.src = GSI_SRC;
+      s.async = true;
+      s.setAttribute('data-cifras-gsi', '1');
+      s.onload = function () {
+        var checks = 0;
+        var timer = global.setInterval(function () {
+          checks += 1;
+          if (global.google && global.google.accounts && global.google.accounts.oauth2) {
+            global.clearInterval(timer);
+            resolve();
+          } else if (checks > 100) {
+            global.clearInterval(timer);
+            reject(new Error('Google Identity Services não inicializou após carregar o script.'));
+          }
+        }, 50);
+      };
+      s.onerror = function () {
+        gsiLoadPromise = null;
+        reject(new Error(
+          'Não foi possível carregar Google Identity Services. Verifica a rede / se o browser é suportado (Chrome, Edge, Safari recente).'
+        ));
+      };
+      global.document.head.appendChild(s);
+    });
+    return gsiLoadPromise;
   }
 
   function clearPkceTemp() {
@@ -299,30 +227,39 @@
   }
 
   function clearSession() {
+    var old = storageGet(LS_ACCESS);
     storageRemove(LS_ACCESS);
     storageRemove(LS_EXPIRES);
     storageRemove(LS_REFRESH);
     storageRemove(LS_EMAIL);
     clearPkceTemp();
+    tokenClient = null;
+    if (old && global.google && global.google.accounts && global.google.accounts.oauth2 &&
+        typeof global.google.accounts.oauth2.revoke === 'function') {
+      try {
+        global.google.accounts.oauth2.revoke(old, function () {});
+      } catch (e) {
+        /* ignore */
+      }
+    }
   }
 
-  function storeTokens(data) {
-    if (!data || !data.access_token) {
+  function storeAccessToken(accessToken, expiresIn) {
+    if (!accessToken) {
       throw new Error('Resposta OAuth sem access_token.');
     }
-    storageSet(LS_ACCESS, data.access_token);
-    var expiresIn = Number(data.expires_in);
-    if (isNaN(expiresIn) || expiresIn <= 0) {
-      expiresIn = 3600;
+    storageSet(LS_ACCESS, accessToken);
+    var sec = Number(expiresIn);
+    if (isNaN(sec) || sec <= 0) {
+      sec = 3600;
     }
-    storageSet(LS_EXPIRES, String(Date.now() + expiresIn * 1000));
-    if (data.refresh_token) {
-      storageSet(LS_REFRESH, data.refresh_token);
-    }
+    storageSet(LS_EXPIRES, String(Date.now() + sec * 1000));
+    /* Modelo Token GIS não devolve refresh_token */
+    storageRemove(LS_REFRESH);
   }
 
   function isConnected() {
-    return !!(storageGet(LS_ACCESS) || storageGet(LS_REFRESH));
+    return !!storageGet(LS_ACCESS);
   }
 
   function getStoredEmail() {
@@ -336,52 +273,6 @@
       return false;
     }
     return Date.now() + TOKEN_SKEW_MS < exp;
-  }
-
-  function formEncode(obj) {
-    var parts = [];
-    var key;
-    for (key in obj) {
-      if (Object.prototype.hasOwnProperty.call(obj, key) && obj[key] != null) {
-        parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(obj[key])));
-      }
-    }
-    return parts.join('&');
-  }
-
-  function postToken(body) {
-    return fetch(TOKEN_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: formEncode(body)
-    }).then(function (res) {
-      return res.json().then(function (data) {
-        if (!res.ok) {
-          var msg = (data && (data.error_description || data.error)) || ('HTTP ' + res.status);
-          throw new Error(String(msg));
-        }
-        return data;
-      });
-    });
-  }
-
-  function refreshAccessToken() {
-    var refresh = storageGet(LS_REFRESH);
-    var clientId = getClientId();
-    if (!refresh) {
-      return Promise.reject(new Error('Sessão Google expirada. Volta a ligar a conta.'));
-    }
-    if (!clientId) {
-      return Promise.reject(new Error('Client ID em falta.'));
-    }
-    return postToken({
-      client_id: clientId,
-      grant_type: 'refresh_token',
-      refresh_token: refresh
-    }).then(function (data) {
-      storeTokens(data);
-      return storageGet(LS_ACCESS);
-    });
   }
 
   function fetchAccountEmail(accessToken) {
@@ -405,40 +296,111 @@
     });
   }
 
+  function ensureTokenClient() {
+    return loadGsiClient().then(function () {
+      var clientId = getClientId();
+      if (!clientId) {
+        throw new Error('Define o Google OAuth Client ID nas definições Drive.');
+      }
+      if (tokenClient && tokenClient._cifrasClientId === clientId) {
+        return tokenClient;
+      }
+      tokenClient = global.google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: SCOPE,
+        callback: function (tokenResponse) {
+          var resolvers = pendingTokenResolvers;
+          pendingTokenResolvers = null;
+          if (!resolvers) {
+            return;
+          }
+          if (tokenResponse && tokenResponse.error) {
+            resolvers.reject(new Error(
+              tokenResponse.error_description || tokenResponse.error || 'Login Google cancelado.'
+            ));
+            return;
+          }
+          if (!tokenResponse || !tokenResponse.access_token) {
+            resolvers.reject(new Error('Google não devolveu access_token.'));
+            return;
+          }
+          try {
+            storeAccessToken(tokenResponse.access_token, tokenResponse.expires_in);
+            resolvers.resolve(tokenResponse.access_token);
+          } catch (err) {
+            resolvers.reject(err);
+          }
+        },
+        error_callback: function (err) {
+          var resolvers = pendingTokenResolvers;
+          pendingTokenResolvers = null;
+          if (!resolvers) {
+            return;
+          }
+          var msg = (err && (err.message || err.type)) ? String(err.message || err.type) : 'Falha no login Google.';
+          resolvers.reject(new Error(msg));
+        }
+      });
+      tokenClient._cifrasClientId = clientId;
+      return tokenClient;
+    });
+  }
+
   /**
-   * Inicia OAuth (redirect full-page). Persiste verifier+state em localStorage.
-   * PKCE é síncrono para o redirect acontecer no mesmo gesto de clique
-   * (Chrome/Edge bloqueiam navegação após Promises/crypto.subtle).
+   * Pede access_token via GIS. O TokenClient tem de estar já criado (preloadAuth)
+   * para requestAccessToken correr no mesmo clique (Chrome bloqueia popups após await).
+   */
+  function requestAccessTokenSync(promptValue) {
+    if (!tokenClient) {
+      return Promise.reject(new Error(
+        'Google ainda a carregar. Espera 1–2s e clica outra vez em «Ligar Drive».'
+      ));
+    }
+    return new Promise(function (resolve, reject) {
+      if (pendingTokenResolvers) {
+        reject(new Error('Já existe um login Google em curso.'));
+        return;
+      }
+      pendingTokenResolvers = { resolve: resolve, reject: reject };
+      try {
+        var opts = { prompt: promptValue ? String(promptValue) : '' };
+        tokenClient.requestAccessToken(opts);
+      } catch (err) {
+        pendingTokenResolvers = null;
+        reject(err);
+      }
+    });
+  }
+
+  /**
+   * Login interactivo (popup GIS). Chamar a partir de um clique do utilizador.
+   * Pré-carrega com preloadAuth() no boot.
    */
   function beginLogin() {
     var clientId = getClientId();
     if (!clientId) {
       return Promise.reject(new Error('Define o Google OAuth Client ID nas definições Drive.'));
     }
-    try {
-      var state = base64UrlEncode(randomBytes(16));
-      var pkce = createPkcePairSync();
-      storageSet(LS_VERIFIER, pkce.verifier);
-      storageSet(LS_STATE, state);
-      var params = formEncode({
-        client_id: clientId,
-        redirect_uri: getRedirectUri(),
-        response_type: 'code',
-        scope: SCOPE,
-        state: state,
-        code_challenge: pkce.challenge,
-        code_challenge_method: 'S256',
-        access_type: 'offline',
-        prompt: 'consent',
-        include_granted_scopes: 'true'
-      });
-      var url = AUTH_URL + '?' + params;
-      /* assign + fallback form submit para maximizar compatibilidade Chromium */
-      global.location.assign(url);
-      return Promise.resolve();
-    } catch (err) {
-      return Promise.reject(err);
+    if (!tokenClient) {
+      /* Arranca o load; o utilizador tem de clicar de novo com o gesto fresco. */
+      preloadAuth();
+      return Promise.reject(new Error(
+        'A carregar Google Identity Services… clica outra vez em «Ligar Drive».'
+      ));
     }
+    if (tokenClient._cifrasClientId !== clientId) {
+      tokenClient = null;
+      return ensureTokenClient().then(function () {
+        return Promise.reject(new Error(
+          'Client ID actualizado. Clica outra vez em «Ligar Drive».'
+        ));
+      });
+    }
+    return requestAccessTokenSync('consent').then(function (token) {
+      return fetchAccountEmail(token).then(function () {
+        return token;
+      });
+    });
   }
 
   function logout() {
@@ -446,65 +408,31 @@
   }
 
   /**
-   * Troca ?code= no callback por tokens. Limpa verifier/state de imediato.
+   * Legacy: oauth-callback.html do fluxo code+PKCE.
+   * O Token Client não usa esta página.
    */
   function handleOAuthCallback() {
-    var params = {};
-    var search = global.location.search || '';
-    if (search.charAt(0) === '?') {
-      search = search.substring(1);
-    }
-    search.split('&').forEach(function (pair) {
-      if (!pair) {
-        return;
-      }
-      var parts = pair.split('=');
-      var k = decodeURIComponent(parts[0] || '');
-      var v = decodeURIComponent(parts.slice(1).join('=') || '');
-      params[k] = v;
-    });
+    return Promise.reject(new Error(
+      'Este callback era do fluxo antigo (authorization code). ' +
+      'Usa «Ligar Drive» na app — o login Google abre num popup (GIS Token).'
+    ));
+  }
 
-    if (params.error) {
-      clearPkceTemp();
-      return Promise.reject(new Error(params.error_description || params.error));
-    }
-
-    var expectedState = storageGet(LS_STATE);
-    var verifier = storageGet(LS_VERIFIER);
-    var clientId = getClientId();
-
-    if (!params.state || !expectedState || params.state !== expectedState) {
-      clearPkceTemp();
-      return Promise.reject(new Error('Estado OAuth inválido. Tenta ligar novamente.'));
-    }
-    if (!params.code) {
-      clearPkceTemp();
-      return Promise.reject(new Error('Código OAuth em falta.'));
-    }
-    if (!verifier) {
-      clearPkceTemp();
-      return Promise.reject(new Error('code_verifier em falta (localStorage).'));
-    }
-    if (!clientId) {
-      clearPkceTemp();
-      return Promise.reject(new Error('Client ID em falta.'));
-    }
-
-    return postToken({
-      client_id: clientId,
-      code: params.code,
-      code_verifier: verifier,
-      redirect_uri: getRedirectUri(),
-      grant_type: 'authorization_code'
-    }).then(function (data) {
-      clearPkceTemp();
-      storeTokens(data);
-      return fetchAccountEmail(data.access_token).then(function () {
-        return data;
+  function refreshAccessToken() {
+    /* Sem refresh_token: tenta renovar via GIS (pode falhar sem gesto do utilizador). */
+    if (!tokenClient) {
+      return ensureTokenClient().then(function () {
+        return requestAccessTokenSync('');
+      }).then(function (token) {
+        return fetchAccountEmail(token).then(function () {
+          return token;
+        });
       });
-    }).catch(function (err) {
-      clearPkceTemp();
-      return Promise.reject(err);
+    }
+    return requestAccessTokenSync('').then(function (token) {
+      return fetchAccountEmail(token).then(function () {
+        return token;
+      });
     });
   }
 
@@ -512,14 +440,23 @@
     if (tokenStillValid()) {
       return Promise.resolve(storageGet(LS_ACCESS));
     }
-    if (storageGet(LS_REFRESH)) {
-      return refreshAccessToken().catch(function (err) {
-        clearSession();
-        return Promise.reject(err);
+    return refreshAccessToken().catch(function () {
+      clearSession();
+      return Promise.reject(new Error(
+        'Sessão Google expirada. Clica «Ligar Drive» outra vez para renovar.'
+      ));
+    });
+  }
+
+  function preloadAuth() {
+    return loadGsiClient()
+      .then(function () {
+        return ensureTokenClient();
+      })
+      .catch(function () {
+        /* Silencioso no boot; o erro aparece ao clicar Ligar Drive. */
+        return null;
       });
-    }
-    clearSession();
-    return Promise.reject(new Error('Sessão Google expirada. Volta a ligar a conta.'));
   }
 
   function driveFetch(url, options, allowRetry) {
@@ -832,8 +769,10 @@
     consumePickAfterLogin: consumePickAfterLogin,
     extractFolderId: extractFolderId,
     getRedirectUri: getRedirectUri,
+    getAppOrigin: getAppOrigin,
     isConnected: isConnected,
     getStoredEmail: getStoredEmail,
+    preloadAuth: preloadAuth,
     beginLogin: beginLogin,
     logout: logout,
     handleOAuthCallback: handleOAuthCallback,

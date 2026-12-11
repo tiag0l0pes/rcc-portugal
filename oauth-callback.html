@@ -4,7 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#1a1a1a">
-  <title>Google Drive — a concluir…</title>
+  <meta http-equiv="refresh" content="2;url=./index.html">
+  <title>Google Drive</title>
   <style>
     body {
       margin: 0;
@@ -14,43 +15,15 @@
       padding: 24px 16px;
       line-height: 1.45;
     }
-    .box {
-      max-width: 420px;
-      margin: 40px auto;
-    }
+    .box { max-width: 420px; margin: 40px auto; }
     a { color: #5ed0d8; }
-    .err { color: #f0a0a0; }
   </style>
 </head>
 <body>
   <div class="box">
-    <p id="status">A concluir ligação ao Google Drive…</p>
-    <p id="detail" hidden></p>
-    <p><a href="./index.html">Voltar à app</a></p>
+    <p>O login Google Drive passou a usar um popup na própria app (sem troca de <code>code</code> no browser).</p>
+    <p>Volta à app e carrega <strong>Ligar Drive</strong>.</p>
+    <p><a href="./index.html">Abrir Cifras</a></p>
   </div>
-  <script src="./drive-config.js"></script>
-  <script src="./drive.js"></script>
-  <script>
-    (function () {
-      var statusEl = document.getElementById('status');
-      var detailEl = document.getElementById('detail');
-      if (!window.CifrasDrive) {
-        statusEl.textContent = 'Módulo Drive em falta.';
-        statusEl.className = 'err';
-        return;
-      }
-      window.CifrasDrive.handleOAuthCallback()
-        .then(function () {
-          statusEl.textContent = 'Conta ligada. A redirecionar…';
-          window.location.replace('./index.html?drive=connected');
-        })
-        .catch(function (err) {
-          statusEl.textContent = 'Não foi possível ligar ao Google.';
-          statusEl.className = 'err';
-          detailEl.hidden = false;
-          detailEl.textContent = err && err.message ? err.message : String(err);
-        });
-    })();
-  </script>
 </body>
 </html>
