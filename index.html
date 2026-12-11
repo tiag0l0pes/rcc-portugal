@@ -60,7 +60,7 @@
     <div id="import-toolbar" class="import-toolbar" hidden>
       <div class="toolbar-row">
         <button type="button" id="btn-import-back" class="btn btn-back">← Voltar</button>
-        <span class="song-title-bar">Extrair de imagem</span>
+        <span id="import-toolbar-title" class="song-title-bar">Extrair de imagem</span>
       </div>
     </div>
   </header>
@@ -113,12 +113,14 @@
     <section id="view-song" class="view view-song" hidden>
       <div id="song-meta" class="song-meta"></div>
       <div id="song-local-actions" class="song-local-actions" hidden>
+        <button type="button" id="btn-edit-local" class="btn btn-compact">Editar</button>
         <button type="button" id="btn-export-txt" class="btn btn-compact">Copiar .txt</button>
         <button type="button" id="btn-download-txt" class="btn btn-compact">Exportar .txt</button>
         <button type="button" id="btn-upload-drive" class="btn btn-compact">Guardar no Drive</button>
         <button type="button" id="btn-delete-local" class="btn btn-compact btn-danger">Apagar local</button>
       </div>
       <div id="song-drive-actions" class="song-local-actions" hidden>
+        <button type="button" id="btn-edit-drive" class="btn btn-compact">Editar</button>
         <button type="button" id="btn-drive-reupload" class="btn btn-compact">Actualizar no Drive</button>
       </div>
       <div id="song-body-wrap" class="song-body-wrap">
@@ -129,9 +131,9 @@
 
     <section id="view-import" class="view view-import" hidden>
       <div class="import-panel">
-        <p class="import-help">Fotografa ou escolhe uma imagem da cifra. O texto é extraído no dispositivo (OCR) e podes corrigir antes de guardar.</p>
+        <p id="import-help" class="import-help">Fotografa ou escolhe uma imagem da cifra. O texto é extraído no dispositivo (OCR) e podes corrigir antes de guardar.</p>
 
-        <div class="import-pick-row">
+        <div id="import-pick-row" class="import-pick-row">
           <button type="button" id="btn-pick-image" class="btn btn-sync">Escolher / fotografar</button>
           <input type="file" id="import-file" class="import-file-input" accept="image/*" capture="environment" hidden>
         </div>
