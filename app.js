@@ -695,10 +695,15 @@
     }
     api.setPickAfterLogin(true);
     setDriveStatus('A redirecionar para o Google…', false);
-    api.beginLogin().catch(function (err) {
+    try {
+      api.beginLogin().catch(function (err) {
+        api.setPickAfterLogin(false);
+        setDriveStatus(err && err.message ? err.message : String(err), true);
+      });
+    } catch (err) {
       api.setPickAfterLogin(false);
       setDriveStatus(err && err.message ? err.message : String(err), true);
-    });
+    }
   }
 
   function disconnectDrive() {
