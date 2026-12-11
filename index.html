@@ -67,33 +67,42 @@
 
   <main id="app-main" class="app-main">
     <section id="view-list" class="view view-list">
-      <details id="drive-panel" class="drive-panel">
-        <summary class="drive-panel-summary">Google Drive</summary>
-        <div class="drive-panel-body">
-          <p class="drive-help">
-            Fonte extra de cifras <code>.txt</code> numa pasta Drive (além do repositório GitHub e das cifras locais OCR).
-            O âmbito OAuth é <code>https://www.googleapis.com/auth/drive</code>, necessário para listar e actualizar
-            ficheiros <code>.txt</code> já existentes na pasta. Em Google Cloud, se o ecrã de consentimento estiver
-            em <strong>Testing</strong>, o teu email tem de estar em <strong>Test users</strong>; os tokens podem
-            exigir nova autorização periodicamente.
-          </p>
-          <p class="drive-help drive-redirect" id="drive-redirect-hint"></p>
+      <div id="drive-bar" class="drive-bar">
+        <button type="button" id="btn-drive-main" class="btn btn-sync drive-main-btn">Ligar Drive</button>
+        <button type="button" id="btn-drive-sync" class="btn btn-compact" hidden title="Sincronizar pasta Drive">Sync</button>
+        <button type="button" id="btn-drive-gear" class="btn btn-icon drive-gear-btn" title="Definições Google Drive" aria-label="Definições Google Drive" aria-expanded="false">⚙</button>
+      </div>
+      <p id="drive-status" class="drive-status" aria-live="polite"></p>
 
-          <label class="import-field-label" for="drive-client-id">OAuth Client ID</label>
-          <input type="text" id="drive-client-id" class="import-input" autocomplete="off" spellcheck="false" placeholder="….apps.googleusercontent.com">
-
-          <label class="import-field-label" for="drive-folder-id">Folder ID ou URL da pasta</label>
-          <input type="text" id="drive-folder-id" class="import-input" autocomplete="off" spellcheck="false" placeholder="ID ou https://drive.google.com/drive/folders/…">
-
-          <div class="drive-actions">
-            <button type="button" id="btn-drive-save-config" class="btn btn-compact">Guardar definições</button>
-            <button type="button" id="btn-drive-connect" class="btn btn-compact btn-sync">Ligar Google</button>
-            <button type="button" id="btn-drive-disconnect" class="btn btn-compact" hidden>Sair</button>
-            <button type="button" id="btn-drive-sync" class="btn btn-compact">Sincronizar Drive</button>
-          </div>
-          <p id="drive-status" class="drive-status" aria-live="polite"></p>
+      <div id="drive-settings" class="drive-settings" hidden>
+        <p class="drive-help">
+          O Client ID vem pré-configurado. Só precisas de o alterar se usares outro projecto Google Cloud.
+          Scope: <code>drive</code>. Em consent <strong>Testing</strong>, o email tem de estar em Test users.
+        </p>
+        <p class="drive-help" id="drive-redirect-hint"></p>
+        <label class="import-field-label" for="drive-client-id">OAuth Client ID</label>
+        <input type="text" id="drive-client-id" class="import-input" autocomplete="off" spellcheck="false" placeholder="….apps.googleusercontent.com">
+        <div class="drive-actions">
+          <button type="button" id="btn-drive-save-config" class="btn btn-compact">Guardar Client ID</button>
+          <button type="button" id="btn-drive-disconnect" class="btn btn-compact" hidden>Sair da conta</button>
         </div>
-      </details>
+      </div>
+
+      <div id="drive-folder-modal" class="drive-modal" hidden>
+        <div class="drive-modal-card" role="dialog" aria-modal="true" aria-labelledby="drive-folder-title">
+          <div class="drive-modal-header">
+            <h2 id="drive-folder-title" class="drive-modal-title">Escolher pasta</h2>
+            <button type="button" id="btn-drive-folder-close" class="btn btn-icon" title="Fechar" aria-label="Fechar">×</button>
+          </div>
+          <p id="drive-folder-path" class="drive-folder-path">O Meu Drive</p>
+          <ul id="drive-folder-list" class="drive-folder-list"></ul>
+          <p id="drive-folder-empty" class="drive-help" hidden>Sem subpastas aqui.</p>
+          <div class="drive-actions">
+            <button type="button" id="btn-drive-folder-up" class="btn btn-compact" hidden>← Pasta acima</button>
+            <button type="button" id="btn-drive-folder-use" class="btn btn-sync">Usar esta pasta</button>
+          </div>
+        </div>
+      </div>
 
       <ul id="song-list" class="song-list"></ul>
       <p id="empty-list" class="empty-state" hidden>Nenhuma cifra encontrada. Sincroniza para carregar do repositório.</p>
