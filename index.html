@@ -2,7 +2,7 @@
 <html lang="pt">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Cifras offline para guitarra e viola — PWA para iPad">
   <meta name="theme-color" content="#1a1a1a">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,7 +19,10 @@
     <div class="header-row header-main header-list-chrome">
       <h1 id="app-title" class="app-title">Cifras</h1>
       <div class="header-actions">
-        <button type="button" id="btn-theme" class="btn btn-icon" title="Alternar tema" aria-label="Alternar tema claro/escuro">◐</button>
+        <button type="button" id="btn-theme" class="btn btn-icon-text" title="Alternar tema claro/escuro" aria-label="Alternar tema claro/escuro">
+          <span class="btn-glyph" aria-hidden="true">◐</span>
+          <span class="btn-text">Tema</span>
+        </button>
         <button type="button" id="btn-sources" class="btn btn-sources" aria-expanded="false" aria-controls="sources-panel">Fontes</button>
       </div>
     </div>
@@ -42,7 +45,10 @@
       <div id="drive-bar" class="drive-bar sources-block">
         <button type="button" id="btn-drive-main" class="btn drive-main-btn">Ligar Drive</button>
         <button type="button" id="btn-drive-sync" class="btn btn-compact" hidden title="Sincronizar pasta do Drive">Sincronizar</button>
-        <button type="button" id="btn-drive-gear" class="btn btn-icon drive-gear-btn" title="Definições Google Drive" aria-label="Definições Google Drive" aria-expanded="false">⚙</button>
+        <button type="button" id="btn-drive-gear" class="btn btn-icon-text drive-gear-btn" title="Definições Google Drive" aria-label="Definições Google Drive" aria-expanded="false">
+          <span class="btn-glyph" aria-hidden="true">⚙</span>
+          <span class="btn-text">Definições</span>
+        </button>
       </div>
       <p id="drive-status" class="drive-status" aria-live="polite"></p>
 
