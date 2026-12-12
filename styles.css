@@ -374,6 +374,10 @@ body[data-mode="import"] .app-header {
 
 .toolbar-transpose {
   margin-top: 12px;
+  /* Mantém −1…Original na mesma fila; scroll horizontal se a largura não chegar */
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 
 .toolbar-reading {
@@ -401,7 +405,12 @@ body[data-mode="import"] .app-header {
 .transpose-group {
   margin-right: 0;
   margin-bottom: 0;
-  width: 100%;
+  width: auto;
+  max-width: none;
+  -webkit-flex-wrap: nowrap;
+  flex-wrap: nowrap;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
 }
 
 .font-group {
@@ -440,9 +449,33 @@ body[data-mode="import"] .app-header {
 
 .btn-transpose-reset {
   min-width: auto;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
   padding-left: 12px;
   padding-right: 12px;
   font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .toolbar-transpose .btn-compact {
+    min-width: 40px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .transpose-indicator {
+    min-width: 3.25em;
+    padding-left: 4px;
+    padding-right: 4px;
+    font-size: 0.85rem;
+  }
+
+  .btn-transpose-reset {
+    padding-left: 10px;
+    padding-right: 10px;
+    font-size: 0.8rem;
+  }
 }
 
 .drive-advanced {
