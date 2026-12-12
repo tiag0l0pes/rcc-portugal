@@ -294,6 +294,8 @@
   function cacheDom() {
     el.appTitle = document.getElementById('app-title');
     el.btnTheme = document.getElementById('btn-theme');
+    el.btnSources = document.getElementById('btn-sources');
+    el.sourcesPanel = document.getElementById('sources-panel');
     el.btnSync = document.getElementById('btn-sync');
     el.syncStatus = document.getElementById('sync-status');
     el.listToolbar = document.getElementById('list-toolbar');
@@ -358,6 +360,31 @@
     el.btnDriveFolderClose = document.getElementById('btn-drive-folder-close');
     el.btnDriveFolderUp = document.getElementById('btn-drive-folder-up');
     el.btnDriveFolderUse = document.getElementById('btn-drive-folder-use');
+  }
+
+  function setAppMode(mode) {
+    document.body.setAttribute('data-mode', mode);
+    if (mode !== 'list') {
+      closeSourcesPanel();
+    }
+  }
+
+  function closeSourcesPanel() {
+    if (el.sourcesPanel) {
+      el.sourcesPanel.hidden = true;
+    }
+    if (el.btnSources) {
+      el.btnSources.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  function toggleSourcesPanel() {
+    if (!el.sourcesPanel || !el.btnSources) {
+      return;
+    }
+    var open = el.sourcesPanel.hidden;
+    el.sourcesPanel.hidden = !open;
+    el.btnSources.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
   function updateSongLayoutClass() {
@@ -1400,6 +1427,7 @@
     state.view = 'song';
     state.currentId = id;
     state.transpose = getSavedTranspose(id);
+    setAppMode('song');
 
     el.listToolbar.hidden = true;
     el.songToolbar.hidden = false;
@@ -1413,9 +1441,14 @@
     }
 
     el.songTitleBar.textContent = cifra.title || id;
-    el.songMeta.innerHTML =
-      '<h2 class="song-meta-title">' + escapeHtml(cifra.title || id) + '</h2>' +
-      '<p class="song-meta-artist">' + escapeHtml(cifra.artist || '') + '</p>';
+    if (cifra.artist) {
+      el.songMeta.innerHTML =
+        '<p class="song-meta-artist">' + escapeHtml(cifra.artist) + '</p>';
+      el.songMeta.hidden = false;
+    } else {
+      el.songMeta.innerHTML = '';
+      el.songMeta.hidden = true;
+    }
     updateLocalActionsVisibility(cifra);
 
     updateTransposeIndicator();
@@ -1427,6 +1460,7 @@
   function showList() {
     state.view = 'list';
     state.currentId = null;
+    setAppMode('list');
     el.listToolbar.hidden = false;
     el.songToolbar.hidden = true;
     if (el.importToolbar) {
@@ -1819,6 +1853,7 @@
   function openImportView() {
     state.view = 'import';
     state.currentId = null;
+    setAppMode('import');
     el.listToolbar.hidden = true;
     el.songToolbar.hidden = true;
     if (el.importToolbar) {
@@ -2145,6 +2180,9 @@
   /* —— Eventos —— */
   function bindEvents() {
     el.btnTheme.addEventListener('click', toggleTheme);
+    if (el.btnSources) {
+      el.btnSources.addEventListener('click', toggleSourcesPanel);
+    }
     el.btnSync.addEventListener('click', function () {
       syncOffline();
     });
@@ -2284,6 +2322,7 @@
   /* —— Boot —— */
   function init() {
     cacheDom();
+    setAppMode('list');
 
     var savedTheme = storageGet(STORAGE_THEME);
     applyTheme(savedTheme === 'light' ? 'light' : 'dark');
