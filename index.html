@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="pt">
+<html lang="pt-PT" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Cifras offline para guitarra e viola — PWA para iPad">
-  <meta name="theme-color" content="#1a1a1a">
+  <meta name="theme-color" content="#121412">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Cifras">
@@ -12,37 +12,34 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=20">
 </head>
 <body data-mode="list">
   <header id="app-header" class="app-header">
     <div class="app-header-inner">
     <div class="header-row header-main header-list-chrome">
-      <h1 id="app-title" class="app-title">Cifras</h1>
+      <h1 id="app-title" class="app-title" tabindex="-1">Cifras</h1>
       <div class="header-actions">
-        <button type="button" id="btn-sources" class="btn btn-sources" aria-expanded="false" aria-controls="sources-panel">Fontes</button>
+        <button type="button" id="btn-sources" class="btn btn-icon-text btn-sources" aria-expanded="false" aria-controls="sources-panel">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h4m4 0h8M4 12h10m4 0h2M4 18h3m4 0h9M8 3v6m6 0v6M7 15v6"/></svg>
+          <span class="btn-text">Fontes</span>
+        </button>
       </div>
     </div>
-    <p id="sync-status" class="sync-status header-list-chrome" aria-live="polite">A carregar…</p>
-
-    <div id="list-toolbar" class="list-toolbar header-list-chrome">
-      <div class="list-toolbar-row">
-        <label class="search-label" for="search-input">Pesquisar</label>
-        <input type="search" id="search-input" class="search-input" placeholder="Título ou artista…" autocomplete="off" enterkeyhint="search">
+    <section id="sources-panel" class="sources-panel header-list-chrome" aria-labelledby="sources-title" hidden>
+      <div class="panel-heading">
+        <h2 id="sources-title">Fontes e acesso offline</h2>
+        <button type="button" id="btn-sources-close" class="btn btn-icon" title="Fechar Fontes" aria-label="Fechar Fontes">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
       </div>
-    </div>
-
-    <div id="sources-panel" class="sources-panel header-list-chrome" hidden>
-      <div class="sources-block sources-theme-block">
-        <button type="button" id="btn-theme" class="btn" title="Mudar para tema claro" aria-label="Mudar para tema claro">Tema claro</button>
-      </div>
-      <div class="sources-block">
+      <div class="sources-actions">
         <button type="button" id="btn-sync" class="btn btn-sync" title="Sincronizar e guardar offline">Sincronizar Offline</button>
-      </div>
-      <div class="sources-block">
+        <button type="button" id="btn-theme" class="btn" title="Mudar para tema claro" aria-label="Mudar para tema claro">Tema claro</button>
         <button type="button" id="btn-import" class="btn" title="Extrair cifra de uma imagem">Extrair de imagem</button>
       </div>
-      <div id="drive-bar" class="drive-bar sources-block">
+      <h3 class="sources-subheading">Google Drive</h3>
+      <div id="drive-bar" class="drive-bar">
         <button type="button" id="btn-drive-main" class="btn drive-main-btn">Ligar Drive</button>
         <button type="button" id="btn-drive-sync" class="btn btn-compact" hidden title="Sincronizar pasta do Drive">Sincronizar Drive</button>
         <button type="button" id="btn-drive-gear" class="btn btn-icon-text drive-gear-btn" title="Definições Google Drive" aria-label="Definições Google Drive" aria-expanded="false">
@@ -73,14 +70,56 @@
           </div>
         </div>
       </div>
+    </section>
+    <p id="sync-status" class="sync-status header-list-chrome" aria-live="polite">A carregar…</p>
+
+    <div id="list-toolbar" class="list-toolbar header-list-chrome">
+      <div class="list-toolbar-row" role="search">
+        <svg class="icon search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
+        <label class="search-label" for="search-input">Pesquisar por título ou artista</label>
+        <input type="search" id="search-input" class="search-input" placeholder="Título ou artista…" autocomplete="off" enterkeyhint="search">
+      </div>
+      <div id="source-filters" class="source-filters" role="group" aria-label="Filtrar por origem" hidden>
+        <button type="button" class="btn source-chip" data-source="all" aria-pressed="true">Todas <span>0</span></button>
+        <button type="button" class="btn source-chip" data-source="catalog" aria-pressed="false">Catálogo <span>0</span></button>
+        <button type="button" class="btn source-chip" data-source="drive" aria-pressed="false">Drive <span>0</span></button>
+        <button type="button" class="btn source-chip" data-source="local" aria-pressed="false">Locais <span>0</span></button>
+      </div>
     </div>
 
     <div id="song-toolbar" class="song-toolbar" hidden>
-      <div class="toolbar-row">
-        <button type="button" id="btn-back" class="btn btn-back">← Voltar</button>
-        <span id="song-title" class="song-title-bar"></span>
+      <div class="toolbar-row toolbar-identity">
+        <button type="button" id="btn-back" class="btn btn-icon btn-back" title="Voltar ao catálogo" aria-label="Voltar ao catálogo">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 5-7 7 7 7m-7-7h16"/></svg>
+        </button>
+        <div class="song-identity">
+          <h1 id="song-title" class="song-title-bar" tabindex="-1"></h1>
+          <div class="song-byline">
+            <p id="song-artist" class="song-artist" hidden></p>
+            <span id="song-source" class="song-list-badge" hidden></span>
+          </div>
+        </div>
+        <div id="song-more-wrap" class="song-more-wrap" hidden>
+          <button type="button" id="btn-song-more" class="btn btn-icon btn-song-more" title="Mais opções da cifra" aria-label="Mais opções da cifra" aria-expanded="false" aria-controls="song-more-panel">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+          </button>
+          <div id="song-more-panel" class="song-more-panel" hidden>
+            <div id="song-local-actions" class="song-local-actions" hidden>
+              <button type="button" id="btn-edit-local" class="btn">Editar cifra</button>
+              <button type="button" id="btn-export-txt" class="btn">Copiar .txt</button>
+              <button type="button" id="btn-download-txt" class="btn">Exportar .txt</button>
+              <button type="button" id="btn-upload-drive" class="btn">Guardar no Drive</button>
+              <button type="button" id="btn-delete-local" class="btn btn-danger">Apagar cifra local</button>
+            </div>
+            <div id="song-drive-actions" class="song-local-actions" hidden>
+              <button type="button" id="btn-edit-drive" class="btn">Editar cifra</button>
+              <button type="button" id="btn-drive-reupload" class="btn">Atualizar no Drive</button>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="toolbar-row toolbar-controls toolbar-transpose">
+      <div class="toolbar-controls">
+      <div class="toolbar-transpose">
         <div class="control-group transpose-group" role="group" aria-label="Deslocamento em semitons">
           <button type="button" id="btn-down-full" class="btn btn-compact" title="Descer 1 tom (2 semitons)" aria-label="Descer 1 tom">−1</button>
           <button type="button" id="btn-down-half" class="btn btn-compact" title="Descer meio tom (1 semitom)" aria-label="Descer meio tom">−½</button>
@@ -90,7 +129,7 @@
           <button type="button" id="btn-reset" class="btn btn-compact btn-transpose-reset" title="Voltar ao tom original (sem deslocamento)" aria-label="Voltar ao tom original">Original</button>
         </div>
       </div>
-      <div class="toolbar-row toolbar-controls toolbar-reading">
+      <div class="toolbar-reading">
         <div class="control-group font-group" role="group" aria-label="Tamanho da letra">
           <button type="button" id="btn-font-down" class="btn btn-compact" title="Diminuir letra" aria-label="Diminuir letra">A−</button>
           <button type="button" id="btn-font-up" class="btn btn-compact" title="Aumentar letra" aria-label="Aumentar letra">A+</button>
@@ -99,12 +138,19 @@
           <button type="button" id="btn-columns" class="btn btn-compact" title="Alternar duas colunas" aria-label="Alternar duas colunas" aria-pressed="false">Colunas</button>
         </div>
       </div>
+      </div>
     </div>
 
     <div id="import-toolbar" class="import-toolbar" hidden>
-      <div class="toolbar-row">
-        <button type="button" id="btn-import-back" class="btn btn-back">← Voltar</button>
-        <span id="import-toolbar-title" class="song-title-bar">Extrair de imagem</span>
+      <div class="toolbar-row import-identity">
+        <button type="button" id="btn-import-back" class="btn btn-icon btn-back" title="Voltar" aria-label="Voltar">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 5-7 7 7 7m-7-7h16"/></svg>
+        </button>
+        <h1 id="import-toolbar-title" class="song-title-bar" tabindex="-1">Extrair de imagem</h1>
+      </div>
+      <div id="import-save-actions" class="import-save-actions" hidden>
+        <button type="button" id="btn-import-copy" class="btn">Copiar .txt</button>
+        <button type="button" id="btn-import-save" class="btn btn-sync">Guardar localmente</button>
       </div>
     </div>
     </div>
@@ -129,38 +175,26 @@
       </div>
 
       <ul id="song-list" class="song-list"></ul>
-      <p id="empty-list" class="empty-state" hidden>Nenhuma cifra encontrada. Abre <strong>Fontes</strong> e sincroniza para carregar do repositório.</p>
+      <div id="empty-list" class="empty-state" hidden>
+        <p id="empty-list-message"></p>
+        <button type="button" id="btn-empty-action" class="btn"></button>
+      </div>
     </section>
 
     <section id="view-song" class="view view-song" hidden>
-      <div id="song-meta" class="song-meta"></div>
-      <div id="song-more-wrap" class="song-more-wrap" hidden>
-        <button type="button" id="btn-song-more" class="btn btn-compact btn-song-more" aria-expanded="false" aria-controls="song-more-panel">Mais…</button>
-        <div id="song-more-panel" class="song-more-panel" hidden>
-          <div id="song-local-actions" class="song-local-actions" hidden>
-            <button type="button" id="btn-edit-local" class="btn btn-compact">Editar</button>
-            <button type="button" id="btn-export-txt" class="btn btn-compact">Copiar .txt</button>
-            <button type="button" id="btn-download-txt" class="btn btn-compact">Exportar .txt</button>
-            <button type="button" id="btn-upload-drive" class="btn btn-compact">Guardar no Drive</button>
-            <button type="button" id="btn-delete-local" class="btn btn-compact btn-danger">Apagar local</button>
-          </div>
-          <div id="song-drive-actions" class="song-local-actions" hidden>
-            <button type="button" id="btn-edit-drive" class="btn btn-compact">Editar</button>
-            <button type="button" id="btn-drive-reupload" class="btn btn-compact">Actualizar no Drive</button>
-          </div>
-        </div>
-      </div>
       <div id="song-body-wrap" class="song-body-wrap">
-        <pre id="song-body" class="song-body"></pre>
-        <pre id="song-body-col2" class="song-body song-body-col2" hidden></pre>
+        <pre id="song-body" class="song-body" tabindex="0" aria-label="Cifra"></pre>
+        <pre id="song-body-col2" class="song-body song-body-col2" tabindex="0" aria-label="Segunda coluna da cifra" hidden></pre>
       </div>
     </section>
 
     <section id="view-import" class="view view-import" hidden>
       <div class="import-panel">
-        <p id="import-help" class="import-help">Fotografa ou escolhe uma imagem da cifra. O texto é extraído no dispositivo (OCR) e podes corrigir antes de guardar.</p>
-
         <div id="import-pick-row" class="import-pick-row">
+          <div class="import-intro">
+            <h2>Escolhe uma imagem</h2>
+            <p>O texto é extraído neste dispositivo. Podes corrigi-lo antes de guardar.</p>
+          </div>
           <button type="button" id="btn-pick-image" class="btn btn-sync">Escolher / fotografar</button>
           <input type="file" id="import-file" class="import-file-input" accept="image/*" capture="environment" hidden>
         </div>
@@ -172,19 +206,19 @@
         <p id="import-status" class="import-status" aria-live="polite"></p>
 
         <div id="import-fields" class="import-fields" hidden>
-          <label class="import-field-label" for="import-artist">Artista</label>
-          <input type="text" id="import-artist" class="import-input" autocomplete="off" placeholder="Artista">
-
-          <label class="import-field-label" for="import-title">Título</label>
-          <input type="text" id="import-title" class="import-input" autocomplete="off" placeholder="Título">
+          <div class="import-metadata">
+            <div>
+              <label class="import-field-label" for="import-artist">Artista</label>
+              <input type="text" id="import-artist" class="import-input" autocomplete="off">
+            </div>
+            <div>
+              <label class="import-field-label" for="import-title">Título</label>
+              <input type="text" id="import-title" class="import-input" autocomplete="off">
+            </div>
+          </div>
 
           <label class="import-field-label" for="import-content">Cifra</label>
-          <textarea id="import-content" class="import-content" rows="16" spellcheck="false" placeholder="O texto OCR aparece aqui — corrige o alinhamento se necessário…"></textarea>
-
-          <div class="import-actions">
-            <button type="button" id="btn-import-copy" class="btn">Copiar .txt</button>
-            <button type="button" id="btn-import-save" class="btn btn-sync">Guardar</button>
-          </div>
+          <textarea id="import-content" class="import-content" rows="16" spellcheck="false" placeholder="Revê os acordes e o alinhamento da letra…"></textarea>
         </div>
 
         <div class="import-actions">
@@ -198,6 +232,6 @@
   <script src="./drive.js"></script>
   <!-- GIS pré-carregado para o popup de Ligar Drive não ser bloqueado no Chrome -->
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="./app.js"></script>
+  <script src="./app.js?v=20"></script>
 </body>
 </html>

@@ -2,22 +2,28 @@
    Cache-first para app shell; network-first com fallback para cifras.json
    Vendor Tesseract: cache-first on-demand (não no install, ficheiros grandes)
 */
-var CACHE_VERSION = 'cifras-v19';
+var CACHE_VERSION = 'cifras-v20';
 var SHELL_CACHE = CACHE_VERSION + '-shell';
-var DATA_CACHE = CACHE_VERSION + '-data';
-var VENDOR_CACHE = CACHE_VERSION + '-vendor';
+/* Uma atualização visual não invalida a biblioteca nem o OCR já guardados. */
+var DATA_CACHE = 'cifras-v19-data';
+var VENDOR_CACHE = 'cifras-v19-vendor';
 
 var SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './app.js',
+  './styles.css?v=20',
+  './app.js?v=20',
   './drive.js',
   './drive-config.js',
   './oauth-callback.html',
   './manifest.json',
   './icons/icon-192.png',
-  './icons/icon-512.png'
+  './icons/icon-512.png',
+  './vendor/fonts/instrument-sans-regular.woff2',
+  './vendor/fonts/instrument-sans-semibold.woff2',
+  './vendor/fonts/instrument-serif-regular.woff2',
+  './vendor/fonts/spline-sans-mono-regular.woff2',
+  './vendor/fonts/spline-sans-mono-bold.woff2'
 ];
 
 self.addEventListener('install', function (event) {
@@ -97,12 +103,13 @@ self.addEventListener('fetch', function (event) {
       }).catch(function () {
         return caches.match('./cifras.json').then(function (cached) {
           if (cached) {
-            return cached;
+            return cached.text().then(function (body) {
+              return new Response(body, {
+                headers: { 'Content-Type': 'application/json', 'X-Cifras-Cache': 'offline' }
+              });
+            });
           }
-          return new Response('[]', {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' }
-          });
+          return new Response(null, { status: 503 });
         });
       })
     );

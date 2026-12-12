@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-12T14:00:57Z",
+  "title": "Design System: Cifras",
+  "extensions": {
+    "shadows": [
+      { "name": "panel-light", "value": "0 8px 24px rgba(27, 28, 26, 0.16)", "purpose": "Painéis flutuantes e seletor modal de pastas no tema claro." },
+      { "name": "panel-dark", "value": "0 8px 24px rgba(0, 0, 0, 0.4)", "purpose": "Painéis flutuantes e seletor modal de pastas no tema escuro." }
+    ],
+    "motion": [
+      { "name": "button-feedback", "value": "120ms ease-out", "purpose": "Mudança de cor, fundo e contorno dos botões; desativada com movimento reduzido." }
+    ],
+    "breakpoints": [
+      { "name": "reading-toolbar", "value": "640px" },
+      { "name": "tablet", "value": "768px" },
+      { "name": "wide", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botão principal",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ação principal do painel Fontes.",
+      "html": "<button type=\"button\" class=\"ds-primary\">Sincronizar Offline</button>",
+      "css": ".ds-primary{min-width:44px;min-height:44px;padding:8px 12px;font:600 .9rem/1.2 var(--font-ui,'Instrument Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif);color:var(--accent-text,#053822);background:var(--accent,#a0d2b2);border:1px solid var(--accent,#a0d2b2);border-radius:var(--radius-control,10px);white-space:nowrap;cursor:pointer;appearance:none;transition:color 120ms ease-out,background-color 120ms ease-out,border-color 120ms ease-out}.ds-primary:hover,.ds-primary:active{box-shadow:inset 0 0 0 1px var(--accent-text,#053822)}.ds-primary:focus{outline:2px solid var(--focus,#a0d2b2);outline-offset:1px}.ds-primary:disabled{opacity:.65;cursor:default}@supports selector(:focus-visible){.ds-primary:focus:not(:focus-visible){outline:none}}@media(prefers-reduced-motion:reduce){.ds-primary{transition:none}}"
+    },
+    {
+      "name": "Botão neutro",
+      "kind": "button",
+      "refersTo": "button-neutral",
+      "description": "Ação de apoio, como copiar o texto de uma cifra em edição.",
+      "html": "<button type=\"button\" class=\"ds-neutral\">Copiar .txt</button>",
+      "css": ".ds-neutral{min-width:44px;min-height:44px;padding:8px 12px;font:600 .9rem/1.2 var(--font-ui,'Instrument Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif);color:var(--text,#e3e2df);background:var(--btn-bg,#292a28);border:1px solid var(--btn-border,#59615a);border-radius:var(--radius-control,10px);cursor:pointer;appearance:none;transition:color 120ms ease-out,background-color 120ms ease-out,border-color 120ms ease-out}.ds-neutral:hover,.ds-neutral:active{background:var(--btn-hover,#343533)}.ds-neutral:focus{outline:2px solid var(--focus,#a0d2b2);outline-offset:1px}.ds-neutral:disabled{opacity:.65;cursor:default}@supports selector(:focus-visible){.ds-neutral:focus:not(:focus-visible){outline:none}}@media(prefers-reduced-motion:reduce){.ds-neutral{transition:none}}"
+    },
+    {
+      "name": "Voltar ao catálogo",
+      "kind": "nav",
+      "refersTo": "button-back",
+      "description": "O leitor regressa ao catálogo pelo botão de seta no cabeçalho.",
+      "html": "<button type=\"button\" class=\"ds-back\" aria-label=\"Voltar ao catálogo\" title=\"Voltar ao catálogo\"><svg class=\"ds-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m11 5-7 7 7 7m-7-7h16\"/></svg></button>",
+      "css": ".ds-back{width:44px;min-height:44px;padding:0;color:var(--text,#e3e2df);background:var(--btn-bg,#292a28);border:1px solid var(--btn-border,#59615a);border-radius:var(--radius-control,10px);cursor:pointer;appearance:none;transition:color 120ms ease-out,background-color 120ms ease-out,border-color 120ms ease-out}.ds-icon{width:20px;height:20px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.ds-back:hover,.ds-back:active{background:var(--btn-hover,#343533)}.ds-back:focus{outline:2px solid var(--focus,#a0d2b2);outline-offset:1px}@supports selector(:focus-visible){.ds-back:focus:not(:focus-visible){outline:none}}@media(prefers-reduced-motion:reduce){.ds-back{transition:none}}"
+    },
+    {
+      "name": "Pesquisa de cifras",
+      "kind": "input",
+      "refersTo": "search-input",
+      "description": "Pesquisa por título ou artista com lupa embutida.",
+      "html": "<div class=\"ds-search\" role=\"search\"><svg class=\"ds-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"10.5\" cy=\"10.5\" r=\"5.5\"/><path d=\"m15 15 5 5\"/></svg><label class=\"ds-label\" for=\"ds-search-input\">Pesquisar por título ou artista</label><input id=\"ds-search-input\" class=\"ds-input\" type=\"search\" placeholder=\"Título ou artista…\" autocomplete=\"off\" enterkeyhint=\"search\"></div>",
+      "css": ".ds-search{position:relative}.ds-icon{position:absolute;top:14px;left:12px;width:20px;height:20px;color:var(--text-muted,#c1c9c1);fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}.ds-label{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0)}.ds-input{display:block;width:100%;min-height:48px;padding:10px 12px 10px 40px;font:1rem var(--font-ui,'Instrument Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif);color:var(--text,#e3e2df);background:var(--bg-list,#1b1c1a);caret-color:var(--accent,#a0d2b2);border:1px solid var(--border,#414943);border-radius:var(--radius-surface,12px);-webkit-appearance:none;appearance:none}.ds-input:focus{outline:2px solid var(--focus,#a0d2b2);outline-offset:0;border-color:var(--focus,#a0d2b2)}.ds-input::-webkit-input-placeholder{color:var(--text-placeholder,#aeb8af);opacity:1}.ds-input::placeholder{color:var(--text-placeholder,#aeb8af);opacity:1}.ds-input::-webkit-search-cancel-button{-webkit-appearance:searchfield-cancel-button}"
+    },
+    {
+      "name": "Filtros de origem",
+      "kind": "chip",
+      "refersTo": "source-chip",
+      "description": "Cápsulas com contagem; o filtro ativo é identificado por aria-pressed e por preenchimento verde.",
+      "html": "<div class=\"ds-filters\" role=\"group\" aria-label=\"Filtrar por origem\"><button type=\"button\" class=\"ds-chip\" aria-pressed=\"true\">Todas <span>2</span></button><button type=\"button\" class=\"ds-chip\" aria-pressed=\"false\">Catálogo <span>2</span></button></div>",
+      "css": ".ds-filters{display:flex;flex-wrap:wrap;margin:4px -4px -4px}.ds-chip{margin:4px;min-width:44px;min-height:44px;padding:6px 10px;font:600 .8125rem/1.2 var(--font-ui,'Instrument Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif);color:var(--text,#e3e2df);background:var(--btn-bg,#292a28);border:1px solid var(--btn-border,#59615a);border-radius:9999px;white-space:nowrap;cursor:pointer;appearance:none;transition:color 120ms ease-out,background-color 120ms ease-out,border-color 120ms ease-out}.ds-chip span{padding-left:2px;font-variant-numeric:tabular-nums}.ds-chip:hover,.ds-chip:active{background:var(--btn-hover,#343533)}.ds-chip[aria-pressed=true]{color:var(--accent-text,#053822);background:var(--accent,#a0d2b2);border-color:var(--accent,#a0d2b2)}.ds-chip:focus{outline:2px solid var(--focus,#a0d2b2);outline-offset:1px}@supports selector(:focus-visible){.ds-chip:focus:not(:focus-visible){outline:none}}@media(prefers-reduced-motion:reduce){.ds-chip{transition:none}}"
+    },
+    {
+      "name": "Cartão de cifra",
+      "kind": "card",
+      "refersTo": "song-card",
+      "description": "Abre uma cifra; o selo à esquerda mostra o tom original quando declarado.",
+      "html": "<button type=\"button\" class=\"ds-song\"><span class=\"ds-key\" title=\"Tom original\"><span class=\"ds-label\">Tom original: </span>Dm</span><span class=\"ds-info\"><span class=\"ds-title\">Estranha Forma de Vida</span><span class=\"ds-byline\"><span class=\"ds-artist\">Amália Rodrigues</span></span></span><svg class=\"ds-chevron\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m9 6 6 6-6 6\"/></svg></button>",
+      "css": ".ds-song{display:flex;align-items:center;width:100%;min-height:72px;margin:0 0 8px;padding:12px;text-align:left;font:1rem var(--font-ui,'Instrument Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif);color:var(--text,#e3e2df);background:var(--bg-list,#1b1c1a);border:1px solid var(--border,#414943);border-radius:var(--radius-surface,12px);cursor:pointer;appearance:none}.ds-song:hover{background:var(--bg-list-hover,#1f201e);border-color:var(--accent,#a0d2b2)}.ds-song:active{background:var(--bg-list-hover,#1f201e)}.ds-song:focus{outline:2px solid var(--focus,#a0d2b2);outline-offset:1px}@supports selector(:focus-visible){.ds-song:focus:not(:focus-visible){outline:none}}.ds-key{display:flex;box-sizing:border-box;flex:0 0 44px;min-height:44px;justify-content:center;align-items:center;margin-right:12px;padding:4px;border-radius:var(--radius-control,10px);background:var(--accent-soft,#414943);color:var(--accent,#a0d2b2);font:700 .8125rem/1.2 var(--font-mono,'Spline Sans Mono','Courier New',Courier,monospace)}.ds-label{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0)}.ds-info{flex:1 1 auto;min-width:0}.ds-title{display:block;font:400 1.4375rem/1.1 var(--font-display,'Instrument Serif',Georgia,serif);overflow-wrap:break-word}.ds-byline{display:flex;align-items:center;flex-wrap:wrap}.ds-artist{display:block;margin:4px 8px 0 0;font-size:.88rem;color:var(--text-muted,#c1c9c1)}.ds-chevron{width:20px;height:20px;flex:0 0 auto;margin-left:8px;color:var(--text-muted,#c1c9c1);fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}"
+    },
+    {
+      "name": "Folha de cifra",
+      "kind": "custom",
+      "refersTo": "song-sheet",
+      "description": "Excerto do catálogo, com acordes realçados e alinhamento preservado no leitor.",
+      "html": "<div class=\"ds-sheet\"><pre class=\"ds-score\" tabindex=\"0\" aria-label=\"Cifra\"><span class=\"ds-section\">[Estrofe]</span>\n<span class=\"ds-chords\">Dm              A7/C#</span>\nFoi por vontade de Deus\n<span class=\"ds-chords\">Bb                A7</span>\nQue eu vivo nesta ansiedade</pre></div>",
+      "css": ".ds-sheet{padding:16px;background:var(--bg-list,#1b1c1a);border:1px solid var(--border,#414943);border-radius:var(--radius-surface,12px)}.ds-score{margin:0;padding:0;font:var(--font-song,16px)/1.5 var(--font-mono,'Spline Sans Mono','Courier New',Courier,monospace);font-variant-ligatures:none;white-space:pre;overflow-x:auto;-webkit-overflow-scrolling:touch;color:var(--text,#e3e2df);tab-size:4}.ds-score:focus{outline:2px solid var(--focus,#a0d2b2);outline-offset:3px}.ds-chords{color:var(--chord,#a0d2b2);font-weight:700}.ds-section{color:var(--text-muted,#c1c9c1)}@media(min-width:768px){.ds-sheet{padding:24px}}"
+    },
+    {
+      "name": "Captura de imagem",
+      "kind": "card",
+      "refersTo": "image-capture",
+      "description": "Entrada para escolher ou fotografar a cifra antes de a rever no editor.",
+      "html": "<div class=\"ds-capture\"><div class=\"ds-intro\"><h2>Escolhe uma imagem</h2><p>O texto é extraído neste dispositivo. Podes corrigi-lo antes de guardar.</p></div><button type=\"button\" class=\"ds-pick\">Escolher / fotografar</button></div>",
+      "css": ".ds-capture{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px;padding:16px;color:var(--text,#e3e2df);background:var(--bg-list-hover,#1f201e);border:1px dashed var(--btn-border,#59615a);border-radius:var(--radius-surface,12px);font:16px/1.5 var(--font-ui,'Instrument Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif)}.ds-intro{margin-right:12px}.ds-intro h2{margin:0 0 4px;font-size:1.0625rem}.ds-intro p{margin:0 0 8px;font-size:.875rem;color:var(--text-muted,#c1c9c1)}.ds-pick{margin:4px 0;min-width:44px;min-height:44px;padding:8px 12px;font:600 .9rem/1.2 var(--font-ui,'Instrument Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif);color:var(--accent-text,#053822);background:var(--accent,#a0d2b2);border:1px solid var(--accent,#a0d2b2);border-radius:var(--radius-control,10px);white-space:nowrap;cursor:pointer;appearance:none;transition:color 120ms ease-out,background-color 120ms ease-out,border-color 120ms ease-out}.ds-pick:hover,.ds-pick:active{box-shadow:inset 0 0 0 1px var(--accent-text,#053822)}.ds-pick:focus{outline:2px solid var(--focus,#a0d2b2);outline-offset:1px}@supports selector(:focus-visible){.ds-pick:focus:not(:focus-visible){outline:none}}@media(prefers-reduced-motion:reduce){.ds-pick{transition:none}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Folha de Palco",
+    "overview": "Uma folha de cifras legível à distância, com controlos táteis que não competem com a música. O contraste e o alinhamento servem quem toca, mesmo quando o ecrã está num suporte ou a luz é pouca.\n\nO catálogo tem um registo editorial discreto; o leitor deixa a cifra em primeiro plano. Os quatro protótipos orientam a linguagem visual. `styles.css` e `index.html` descrevem a sua aplicação real, sem importar estados de demonstração.",
+    "keyCharacteristics": [
+      "Legibilidade à distância.",
+      "Controlos táteis e discretos.",
+      "Leitura sem distrações, mesmo offline."
+    ],
+    "rules": [
+      {
+        "name": "Cifra Alinhada",
+        "body": "A cifra e o editor usam Spline Sans Mono, com Courier New como alternativa, sem ligaduras nem quebra de linha; os acordes distinguem-se pelo verde e pelo peso 700.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Dar prioridade à pesquisa no catálogo e à cifra no leitor.",
+      "Manter visíveis o foco e os rótulos de estado, sem depender apenas da cor."
+    ],
+    "donts": [
+      "Quebrar linhas ou alterar os espaços entre acordes e letra.",
+      "Copiar dados, navegação de demonstração ou dependências de CDN dos protótipos."
+    ]
+  }
+}
