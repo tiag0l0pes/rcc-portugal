@@ -201,15 +201,8 @@ body {
   align-items: center;
 }
 
-.header-actions > * + * {
+.header-actions > .btn + .btn {
   margin-left: 8px;
-}
-
-.btn-sources {
-  min-height: 44px;
-  padding: 8px 12px;
-  font-size: 0.88rem;
-  white-space: nowrap;
 }
 
 .btn-sources[aria-expanded="true"] {

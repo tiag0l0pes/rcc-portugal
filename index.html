@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=20">
+  <link rel="stylesheet" href="./styles.css?v=21">
 </head>
 <body data-mode="list">
   <header id="app-header" class="app-header">
@@ -20,9 +20,11 @@
     <div class="header-row header-main header-list-chrome">
       <h1 id="app-title" class="app-title" tabindex="-1">Cifras</h1>
       <div class="header-actions">
-        <button type="button" id="btn-sources" class="btn btn-icon-text btn-sources" aria-expanded="false" aria-controls="sources-panel">
+        <button type="button" id="btn-import" class="btn btn-icon" title="Extrair cifra de uma imagem" aria-label="Extrair cifra de uma imagem">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button type="button" id="btn-sources" class="btn btn-icon btn-sources" title="Fontes" aria-label="Fontes" aria-expanded="false" aria-controls="sources-panel">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h4m4 0h8M4 12h10m4 0h2M4 18h3m4 0h9M8 3v6m6 0v6M7 15v6"/></svg>
-          <span class="btn-text">Fontes</span>
         </button>
       </div>
     </div>
@@ -36,7 +38,6 @@
       <div class="sources-actions">
         <button type="button" id="btn-sync" class="btn btn-sync" title="Sincronizar e guardar offline">Sincronizar Offline</button>
         <button type="button" id="btn-theme" class="btn" title="Mudar para tema claro" aria-label="Mudar para tema claro">Tema claro</button>
-        <button type="button" id="btn-import" class="btn" title="Extrair cifra de uma imagem">Extrair de imagem</button>
       </div>
       <h3 class="sources-subheading">Google Drive</h3>
       <div id="drive-bar" class="drive-bar">
@@ -232,6 +233,6 @@
   <script src="./drive.js"></script>
   <!-- GIS pré-carregado para o popup de Ligar Drive não ser bloqueado no Chrome -->
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="./app.js?v=20"></script>
+  <script src="./app.js?v=21"></script>
 </body>
 </html>
