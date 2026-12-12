@@ -171,19 +171,24 @@
 
         <p id="import-status" class="import-status" aria-live="polite"></p>
 
-        <label class="import-field-label" for="import-artist">Artista</label>
-        <input type="text" id="import-artist" class="import-input" autocomplete="off" placeholder="Artista">
+        <div id="import-fields" class="import-fields" hidden>
+          <label class="import-field-label" for="import-artist">Artista</label>
+          <input type="text" id="import-artist" class="import-input" autocomplete="off" placeholder="Artista">
 
-        <label class="import-field-label" for="import-title">Título</label>
-        <input type="text" id="import-title" class="import-input" autocomplete="off" placeholder="Título">
+          <label class="import-field-label" for="import-title">Título</label>
+          <input type="text" id="import-title" class="import-input" autocomplete="off" placeholder="Título">
 
-        <label class="import-field-label" for="import-content">Cifra</label>
-        <textarea id="import-content" class="import-content" rows="16" spellcheck="false" placeholder="O texto OCR aparece aqui — corrige o alinhamento se necessário…"></textarea>
+          <label class="import-field-label" for="import-content">Cifra</label>
+          <textarea id="import-content" class="import-content" rows="16" spellcheck="false" placeholder="O texto OCR aparece aqui — corrige o alinhamento se necessário…"></textarea>
+
+          <div class="import-actions">
+            <button type="button" id="btn-import-copy" class="btn">Copiar .txt</button>
+            <button type="button" id="btn-import-save" class="btn btn-sync">Guardar</button>
+          </div>
+        </div>
 
         <div class="import-actions">
           <button type="button" id="btn-import-cancel" class="btn">Cancelar</button>
-          <button type="button" id="btn-import-copy" class="btn">Copiar .txt</button>
-          <button type="button" id="btn-import-save" class="btn btn-sync">Guardar</button>
         </div>
       </div>
     </section>

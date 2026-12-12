@@ -346,6 +346,7 @@
     el.importPreviewWrap = document.getElementById('import-preview-wrap');
     el.importPreview = document.getElementById('import-preview');
     el.importStatus = document.getElementById('import-status');
+    el.importFields = document.getElementById('import-fields');
     el.importArtist = document.getElementById('import-artist');
     el.importTitle = document.getElementById('import-title');
     el.importContent = document.getElementById('import-content');
@@ -1521,12 +1522,12 @@
       el.viewImport.hidden = true;
     }
 
-    el.songTitleBar.textContent = cifra.title || id;
     if (cifra.artist) {
-      el.songMeta.innerHTML =
-        '<p class="song-meta-artist">' + escapeHtml(cifra.artist) + '</p>';
-      el.songMeta.hidden = false;
+      el.songTitleBar.textContent = cifra.artist + ' — ' + (cifra.title || id);
     } else {
+      el.songTitleBar.textContent = cifra.title || id;
+    }
+    if (el.songMeta) {
       el.songMeta.innerHTML = '';
       el.songMeta.hidden = true;
     }
@@ -1911,7 +1912,17 @@
     }
   }
 
+  function updateImportFieldsVisibility() {
+    if (!el.importFields) {
+      return;
+    }
+    var editing = !!state.editingId;
+    var hasContent = !!(el.importContent && String(el.importContent.value || '').replace(/^\s+|\s+$/g, '') !== '');
+    el.importFields.hidden = !(editing || hasContent);
+  }
+
   function resetImportForm() {
+
     if (el.importFile) {
       el.importFile.value = '';
     }
@@ -1932,6 +1943,7 @@
       el.importContent.value = '';
     }
     setImportStatus('');
+    updateImportFieldsVisibility();
   }
 
   function setImportUiMode(isEdit) {
@@ -1952,6 +1964,7 @@
     if (el.btnImportSave) {
       el.btnImportSave.textContent = isEdit ? 'Guardar alterações' : 'Guardar';
     }
+    updateImportFieldsVisibility();
   }
 
   function leaveImportOrEdit() {
@@ -1997,6 +2010,7 @@
     if (el.importContent) {
       el.importContent.value = cifra.content || '';
     }
+    updateImportFieldsVisibility();
     setImportStatus(
       isDriveCifra(cifra)
         ? 'A editar cifra do Drive. Guarda para actualizar a cache local' +
@@ -2254,6 +2268,7 @@
                 setImportStatus(text
                   ? 'OCR concluído. Revê e corrige o alinhamento antes de guardar.'
                   : 'OCR sem texto. Podes colar ou escrever a cifra manualmente.');
+                updateImportFieldsVisibility();
                 return terminateOcrWorker();
               });
           });
