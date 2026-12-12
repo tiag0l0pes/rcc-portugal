@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Cifra Pocket</title>
+  <path fill="#083B25" d="M0 0h512v512H0z"/>
+  <!-- A folha: dois grupos de acordes por cima das linhas de letra. -->
+  <path fill="#FAF9F5" d="M176 88h124l60 60v180H152V112a24 24 0 0 1 24-24Z"/>
+  <path fill="#C1C9C1" d="M300 88v44a16 16 0 0 0 16 16h44Z"/>
+  <g fill="#083B25">
+    <rect x="182" y="156" width="32" height="16" rx="4"/>
+    <rect x="248" y="156" width="40" height="16" rx="4"/>
+    <rect x="182" y="225" width="40" height="16" rx="4"/>
+    <rect x="278" y="225" width="32" height="16" rx="4"/>
+  </g>
+  <path d="M188 194h136m-136 69h136" fill="none" stroke="#717972" stroke-width="12" stroke-linecap="round"/>
+  <!-- O contorno claro deixa a abertura do bolso legível sem texto. -->
+  <path d="M119 273l137 45 137-45v65a46 46 0 0 1-28 42l-91 39a46 46 0 0 1-36 0l-91-39a46 46 0 0 1-28-42Z"
+        fill="#24523A" stroke="#A0D2B2" stroke-width="14" stroke-linejoin="round"/>
+</svg>

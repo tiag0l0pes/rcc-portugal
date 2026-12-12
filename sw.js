@@ -1,8 +1,8 @@
-/* Service Worker — Cifras Offline (Safari iOS 12 compatible)
+/* Service Worker — Cifra Pocket (Safari iOS 12 compatible)
    Cache-first para app shell; network-first com fallback para cifras.json
    Vendor Tesseract: cache-first on-demand (não no install, ficheiros grandes)
 */
-var CACHE_VERSION = 'cifras-v21';
+var CACHE_VERSION = 'cifras-v22';
 var SHELL_CACHE = CACHE_VERSION + '-shell';
 /* Uma atualização visual não invalida a biblioteca nem o OCR já guardados. */
 var DATA_CACHE = 'cifras-v19-data';
@@ -16,9 +16,10 @@ var SHELL_ASSETS = [
   './drive.js',
   './drive-config.js',
   './oauth-callback.html',
-  './manifest.json',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
+  './manifest.json?v=22',
+  './icons/icon-180.png?v=22',
+  './icons/icon-192.png?v=22',
+  './icons/icon-512.png?v=22',
   './vendor/fonts/instrument-sans-regular.woff2',
   './vendor/fonts/instrument-sans-semibold.woff2',
   './vendor/fonts/instrument-serif-regular.woff2',
@@ -29,7 +30,10 @@ var SHELL_ASSETS = [
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(SHELL_CACHE).then(function (cache) {
-      return cache.addAll(SHELL_ASSETS);
+      /* Não voltar a guardar o HTML antigo se ainda estiver na cache HTTP. */
+      return cache.addAll(SHELL_ASSETS.map(function (url) {
+        return new Request(url, { cache: 'reload' });
+      }));
     }).then(function () {
       return self.skipWaiting();
     })
