@@ -140,7 +140,7 @@ Uma folha de cifras legível à distância, com controlos táteis que não compe
 
 O catálogo tem um registo editorial discreto; o leitor deixa a cifra em primeiro plano. Os quatro protótipos orientam a linguagem visual. `styles.css` e `index.html` descrevem a sua aplicação real, sem importar estados de demonstração.
 
-O ícone da Cifra Pocket é uma folha marfim com acordes sobre a letra, a sair de um bolso sobre fundo verde-pinho. O desenho original está em `icons/cifra-pocket.svg`; os PNG são usados pelo navegador, pela PWA e pelo ecrã principal da Apple.
+O ícone da Cifra Pocket mostra uma folha com acordes e uma guitarra a sair de um bolso verde-pinho com costuras e uma palheta dourada. A imagem original está em `icons/cifra-pocket.png`; as versões de 180, 192 e 512 px mantêm o enquadramento e são usadas pelo navegador, pela PWA e pelo ecrã principal da Apple.
 
 **Key Characteristics:**
 - Legibilidade à distância.
