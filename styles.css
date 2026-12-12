@@ -7,7 +7,8 @@
   --bg-list: #ffffff;
   --bg-list-hover: #ebebe6;
   --text: #1a1a1a;
-  --text-muted: #555555;
+  --text-muted: #4a4a4a;
+  --text-placeholder: #5a5a5a;
   --accent: #0d5c63;
   --accent-text: #ffffff;
   --border: #ccccc4;
@@ -18,6 +19,7 @@
   --safe-top: 0px;
   --header-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
   --font-song: 16px;
+  --content-max: 900px;
 }
 
 html[data-theme="dark"] {
@@ -26,7 +28,8 @@ html[data-theme="dark"] {
   --bg-list: #1e1e1e;
   --bg-list-hover: #2a2a2a;
   --text: #f0f0f0;
-  --text-muted: #a0a0a0;
+  --text-muted: #b3b3b3;
+  --text-placeholder: #9e9e9e;
   --accent: #3db8c0;
   --accent-text: #0a0a0a;
   --border: #3a3a3a;
@@ -41,6 +44,12 @@ html[data-theme="dark"] {
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+/* Ganha a .btn { display: inline-block } e afins — sem isto, botões
+   com o atributo hidden continuam visíveis (ex.: Sync Drive desligado). */
+[hidden] {
+  display: none !important;
 }
 
 html {
@@ -71,6 +80,11 @@ body {
   box-shadow: var(--header-shadow);
   padding: 10px 14px 12px;
   padding-top: calc(10px + var(--safe-top));
+}
+
+.app-header-inner {
+  max-width: var(--content-max);
+  margin: 0 auto;
 }
 
 .header-row {
@@ -107,11 +121,65 @@ body {
   margin-left: 8px;
 }
 
+.btn-sources {
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.btn-sources[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .sync-status {
   margin: 0 0 8px;
   font-size: 0.78rem;
   color: var(--text-muted);
   line-height: 1.3;
+}
+
+/* List chrome some no modo leitura (song / import) */
+body[data-mode="song"] .header-list-chrome,
+body[data-mode="import"] .header-list-chrome {
+  display: none !important;
+}
+
+body[data-mode="song"] .app-header,
+body[data-mode="import"] .app-header {
+  padding-bottom: 10px;
+}
+
+/* Fontes: sync / OCR / Drive fora do caminho principal */
+.sources-panel {
+  margin: 4px 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.sources-block {
+  margin: 0 0 8px;
+}
+
+.sources-block:last-child {
+  margin-bottom: 0;
+}
+
+.sources-panel .btn-sync {
+  width: 100%;
+  max-width: 280px;
+}
+
+.sources-panel #btn-import {
+  width: 100%;
+  max-width: 280px;
+}
+
+.sources-panel .drive-status {
+  margin-bottom: 0;
 }
 
 /* —— Botões —— */
@@ -143,9 +211,33 @@ body {
 }
 
 .btn-icon {
-  min-width: 40px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 8px 10px;
   font-size: 1.15rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.btn-icon-text {
+  display: -webkit-inline-flex;
+  display: inline-flex;
+  -webkit-align-items: center;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 0.88rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.btn-icon-text .btn-glyph {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.btn-icon-text .btn-text {
+  margin-left: 6px;
 }
 
 .btn-sync {
@@ -161,15 +253,17 @@ body {
 }
 
 .btn-compact {
-  min-width: 40px;
-  padding: 7px 9px;
-  font-size: 0.85rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 12px;
+  font-size: 0.9rem;
 }
 
 .btn-back {
   -webkit-flex-shrink: 0;
   flex-shrink: 0;
-  padding: 7px 12px;
+  min-height: 44px;
+  padding: 10px 14px;
 }
 
 /* —— Pesquisa —— */
@@ -187,25 +281,10 @@ body {
 }
 
 .list-toolbar-row .search-input {
-  -webkit-flex: 1 1 180px;
-  flex: 1 1 180px;
+  -webkit-flex: 1 1 100%;
+  flex: 1 1 100%;
   min-width: 0;
-}
-
-.btn-import {
-  -webkit-flex: 0 0 auto;
-  flex: 0 0 auto;
-  margin-left: 8px;
-  margin-top: 0;
-  white-space: nowrap;
-}
-
-@media (max-width: 520px) {
-  .btn-import {
-    margin-left: 0;
-    margin-top: 8px;
-    width: 100%;
-  }
+  width: 100%;
 }
 
 .search-label {
@@ -239,18 +318,28 @@ body {
   border-color: var(--focus);
 }
 
+.search-input::-webkit-input-placeholder {
+  color: var(--text-placeholder);
+  opacity: 1;
+}
+
+.search-input::-moz-placeholder {
+  color: var(--text-placeholder);
+  opacity: 1;
+}
+
+.search-input::placeholder {
+  color: var(--text-placeholder);
+  opacity: 1;
+}
+
 .search-input::-webkit-search-cancel-button {
   -webkit-appearance: searchfield-cancel-button;
 }
 
 /* —— Toolbar da cifra —— */
-.song-toolbar[hidden],
-.import-toolbar[hidden],
-.view[hidden],
-.empty-state[hidden],
-.import-preview-wrap[hidden],
-.song-local-actions[hidden] {
-  display: none !important;
+.song-toolbar {
+  margin-top: 0;
 }
 
 .import-toolbar {
@@ -266,7 +355,7 @@ body {
 }
 
 .song-title-bar {
-  margin-left: 10px;
+  margin-left: 12px;
   font-size: 0.95rem;
   font-weight: 600;
   white-space: nowrap;
@@ -280,7 +369,21 @@ body {
 .toolbar-controls {
   -webkit-flex-wrap: wrap;
   flex-wrap: wrap;
-  margin-top: 10px;
+  margin-top: 12px;
+}
+
+.toolbar-transpose {
+  margin-top: 12px;
+  /* Mantém −1…Original na mesma fila; scroll horizontal se a largura não chegar */
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.toolbar-reading {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
 }
 
 .control-group {
@@ -288,47 +391,113 @@ body {
   display: flex;
   -webkit-align-items: center;
   align-items: center;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+  margin-left: -8px;
 }
 
-.control-group > * + * {
-  margin-left: 4px;
+.control-group > * {
+  margin-top: 4px;
+  margin-bottom: 4px;
+  margin-left: 8px;
 }
 
 .transpose-group {
-  margin-right: 12px;
-  margin-bottom: 4px;
+  margin-right: 0;
+  margin-bottom: 0;
+  width: auto;
+  max-width: none;
+  -webkit-flex-wrap: nowrap;
+  flex-wrap: nowrap;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
 }
 
 .font-group {
-  margin-right: 12px;
-  margin-bottom: 4px;
+  margin-right: 8px;
+  margin-bottom: 0;
 }
 
 .layout-group {
-  margin-bottom: 4px;
+  margin-bottom: 0;
 }
 
 .btn-compact.is-active {
   background: var(--accent);
   color: var(--accent-text);
   border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .transpose-indicator {
   display: inline-block;
-  min-width: 36px;
-  padding: 6px 4px;
+  min-width: 3.75em;
+  min-height: 44px;
+  padding: 10px 8px;
   text-align: center;
   font-weight: 700;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+.btn-transpose-reset {
+  min-width: auto;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  padding-left: 12px;
+  padding-right: 12px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .toolbar-transpose .btn-compact {
+    min-width: 40px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .transpose-indicator {
+    min-width: 3.25em;
+    padding-left: 4px;
+    padding-right: 4px;
+    font-size: 0.85rem;
+  }
+
+  .btn-transpose-reset {
+    padding-left: 10px;
+    padding-right: 10px;
+    font-size: 0.8rem;
+  }
+}
+
+.drive-advanced {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.btn-drive-advanced {
+  margin-top: 4px;
+}
+
+.btn-drive-advanced[aria-expanded="true"] {
+  border-color: var(--accent);
   color: var(--accent);
 }
 
 /* —— Conteúdo —— */
 .app-main {
   padding: 12px 14px 40px;
-  max-width: 900px;
+  max-width: var(--content-max);
   margin: 0 auto;
 }
 
@@ -354,6 +523,10 @@ body {
   -webkit-appearance: none;
   appearance: none;
   touch-action: manipulation;
+}
+
+.song-list-item:hover {
+  background: var(--bg-list-hover);
 }
 
 .song-list-item:active {
@@ -409,22 +582,20 @@ html[data-theme="dark"] .song-list-badge-drive {
   align-items: center;
   -webkit-flex-wrap: wrap;
   flex-wrap: wrap;
-  margin: 0 0 6px;
+  margin: 0;
 }
 
 .drive-main-btn {
-  margin: 0 8px 0 0;
+  min-height: 44px;
+  margin: 0 10px 8px 0;
 }
 
 .drive-bar .btn-compact {
-  margin: 0 8px 0 0;
+  margin: 0 10px 8px 0;
 }
 
 .drive-gear-btn {
-  margin: 0;
-  font-size: 1.15rem;
-  line-height: 1;
-  min-width: 40px;
+  margin: 0 0 8px 0;
 }
 
 .drive-settings {
@@ -554,16 +725,49 @@ html[data-theme="dark"] .drive-status.is-error {
   background: var(--bg-list-hover);
 }
 
+.song-more-wrap {
+  margin: 0 0 12px;
+}
+
+.btn-song-more {
+  min-width: auto;
+}
+
+.btn-song-more[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.song-more-panel {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-list);
+}
+
 .song-local-actions {
   display: -webkit-flex;
   display: flex;
   -webkit-flex-wrap: wrap;
   flex-wrap: wrap;
-  margin: -4px 0 14px;
+  margin: 0;
+}
+
+.song-local-actions + .song-local-actions {
+  margin-top: 4px;
 }
 
 .song-local-actions .btn {
-  margin: 4px 8px 4px 0;
+  min-height: 44px;
+  margin: 0 10px 10px 0;
+  padding: 10px 12px;
+}
+
+.sources-theme-block .btn {
+  width: 100%;
+  max-width: 280px;
+  min-height: 44px;
 }
 
 .btn-danger {
@@ -585,15 +789,7 @@ html[data-theme="dark"] .btn-danger {
 }
 
 .song-meta {
-  margin-bottom: 14px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--border);
-}
-
-.song-meta-title {
-  margin: 0 0 4px;
-  font-size: 1.25rem;
-  font-weight: 700;
+  margin-bottom: 10px;
 }
 
 .song-meta-artist {
@@ -728,6 +924,24 @@ html[data-theme="dark"] .import-status.is-error {
   border-color: var(--focus);
 }
 
+.import-input::-webkit-input-placeholder,
+.import-content::-webkit-input-placeholder {
+  color: var(--text-placeholder);
+  opacity: 1;
+}
+
+.import-input::-moz-placeholder,
+.import-content::-moz-placeholder {
+  color: var(--text-placeholder);
+  opacity: 1;
+}
+
+.import-input::placeholder,
+.import-content::placeholder {
+  color: var(--text-placeholder);
+  opacity: 1;
+}
+
 .import-content {
   display: block;
   width: 100%;
@@ -748,12 +962,16 @@ html[data-theme="dark"] .import-status.is-error {
   appearance: none;
 }
 
+.import-fields {
+  margin-top: 8px;
+}
+
 .import-actions {
   display: -webkit-flex;
   display: flex;
   -webkit-flex-wrap: wrap;
   flex-wrap: wrap;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 
 .import-actions .btn {
@@ -787,7 +1005,11 @@ html[data-theme="dark"] .import-status.is-error {
 }
 
 @media (min-width: 1024px) {
-  .app-main {
-    max-width: 960px;
+  :root {
+    --content-max: 960px;
   }
+}
+
+body.is-song-two-columns .app-header-inner {
+  max-width: 1100px;
 }

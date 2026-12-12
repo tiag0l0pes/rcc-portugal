@@ -295,6 +295,8 @@
   function cacheDom() {
     el.appTitle = document.getElementById('app-title');
     el.btnTheme = document.getElementById('btn-theme');
+    el.btnSources = document.getElementById('btn-sources');
+    el.sourcesPanel = document.getElementById('sources-panel');
     el.btnSync = document.getElementById('btn-sync');
     el.syncStatus = document.getElementById('sync-status');
     el.listToolbar = document.getElementById('list-toolbar');
@@ -320,6 +322,9 @@
     el.songList = document.getElementById('song-list');
     el.emptyList = document.getElementById('empty-list');
     el.songMeta = document.getElementById('song-meta');
+    el.songMoreWrap = document.getElementById('song-more-wrap');
+    el.btnSongMore = document.getElementById('btn-song-more');
+    el.songMorePanel = document.getElementById('song-more-panel');
     el.songLocalActions = document.getElementById('song-local-actions');
     el.btnEditLocal = document.getElementById('btn-edit-local');
     el.btnExportTxt = document.getElementById('btn-export-txt');
@@ -341,6 +346,7 @@
     el.importPreviewWrap = document.getElementById('import-preview-wrap');
     el.importPreview = document.getElementById('import-preview');
     el.importStatus = document.getElementById('import-status');
+    el.importFields = document.getElementById('import-fields');
     el.importArtist = document.getElementById('import-artist');
     el.importTitle = document.getElementById('import-title');
     el.importContent = document.getElementById('import-content');
@@ -351,6 +357,8 @@
     el.btnDriveMain = document.getElementById('btn-drive-main');
     el.btnDriveGear = document.getElementById('btn-drive-gear');
     el.driveSettings = document.getElementById('drive-settings');
+    el.btnDriveAdvanced = document.getElementById('btn-drive-advanced');
+    el.driveAdvanced = document.getElementById('drive-advanced');
     el.driveClientId = document.getElementById('drive-client-id');
     el.driveRedirectHint = document.getElementById('drive-redirect-hint');
     el.btnDriveSaveConfig = document.getElementById('btn-drive-save-config');
@@ -366,14 +374,44 @@
     el.btnDriveFolderUse = document.getElementById('btn-drive-folder-use');
   }
 
-  function updateSongLayoutClass() {
-    if (!el.appMain) {
+  function setAppMode(mode) {
+    document.body.setAttribute('data-mode', mode);
+    if (mode !== 'list') {
+      closeSourcesPanel();
+    }
+  }
+
+  function closeSourcesPanel() {
+    if (el.sourcesPanel) {
+      el.sourcesPanel.hidden = true;
+    }
+    if (el.btnSources) {
+      el.btnSources.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  function toggleSourcesPanel() {
+    if (!el.sourcesPanel || !el.btnSources) {
       return;
     }
-    if (state.view === 'song' && state.twoColumns) {
-      el.appMain.classList.add('is-song-two-columns');
+    var open = el.sourcesPanel.hidden;
+    el.sourcesPanel.hidden = !open;
+    el.btnSources.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  function updateSongLayoutClass() {
+    var twoCol = state.view === 'song' && state.twoColumns;
+    if (el.appMain) {
+      if (twoCol) {
+        el.appMain.classList.add('is-song-two-columns');
+      } else {
+        el.appMain.classList.remove('is-song-two-columns');
+      }
+    }
+    if (twoCol) {
+      document.body.classList.add('is-song-two-columns');
     } else {
-      el.appMain.classList.remove('is-song-two-columns');
+      document.body.classList.remove('is-song-two-columns');
     }
   }
 
@@ -404,6 +442,17 @@
   }
 
   /* —— Tema —— */
+  function updateThemeButtonLabel() {
+    if (!el.btnTheme) {
+      return;
+    }
+    var nextIsLight = state.theme === 'dark';
+    var label = nextIsLight ? 'Tema claro' : 'Tema escuro';
+    el.btnTheme.textContent = label;
+    el.btnTheme.setAttribute('title', 'Mudar para ' + (nextIsLight ? 'tema claro' : 'tema escuro'));
+    el.btnTheme.setAttribute('aria-label', 'Mudar para ' + (nextIsLight ? 'tema claro' : 'tema escuro'));
+  }
+
   function applyTheme(theme) {
     state.theme = theme === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', state.theme);
@@ -412,6 +461,7 @@
       meta.setAttribute('content', state.theme === 'dark' ? '#1a1a1a' : '#f5f5f0');
     }
     storageSet(STORAGE_THEME, state.theme);
+    updateThemeButtonLabel();
   }
 
   function toggleTheme() {
@@ -437,7 +487,7 @@
     var driveCount = state.driveCifras.length;
     var localCount = state.localCifras.length;
     var parts = [];
-    parts.push(repoCount + ' do repo');
+    parts.push(repoCount + ' do catálogo');
     if (driveCount > 0) {
       parts.push(driveCount + ' do Drive');
     }
@@ -605,10 +655,16 @@
     if (el.driveRedirectHint) {
       var origin = api.getAppOrigin ? api.getAppOrigin() : window.location.origin;
       el.driveRedirectHint.textContent =
-        'No Google Cloud → Client OAuth Web: adiciona este origin em «Authorized JavaScript origins»: ' +
-        origin +
-        ' (não é preciso client_secret; o login usa GIS Token / popup).';
+        'Se o login falhar, no Google Cloud (cliente OAuth Web) adiciona este origin: ' + origin + '.';
     }
+  }
+
+  function setDriveAdvancedOpen(open) {
+    if (!el.driveAdvanced || !el.btnDriveAdvanced) {
+      return;
+    }
+    el.driveAdvanced.hidden = !open;
+    el.btnDriveAdvanced.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
   function setDriveSettingsOpen(open) {
@@ -617,6 +673,9 @@
     }
     el.driveSettings.hidden = !open;
     el.btnDriveGear.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (!open) {
+      setDriveAdvancedOpen(false);
+    }
   }
 
   function refreshDriveConnectionUi() {
@@ -657,7 +716,7 @@
     if (connected) {
       var email = api.getStoredEmail();
       var folderLabel = folderName || folderId || '';
-      var when = state.driveSyncAt ? (' · sync ' + formatDateTime(state.driveSyncAt)) : '';
+      var when = state.driveSyncAt ? (' · sincronizado ' + formatDateTime(state.driveSyncAt)) : '';
       setDriveStatus(
         'Ligado' + (email ? (': ' + email) : '') +
         (folderLabel ? (' · pasta «' + folderLabel + '»') : ' · sem pasta') +
@@ -665,7 +724,7 @@
         false
       );
     } else {
-      setDriveStatus('Carrega «Ligar Drive» (popup Google) e escolhe a pasta das cifras.', false);
+      setDriveStatus('Toca «Ligar Drive», inicia sessão Google e escolhe a pasta das cifras.', false);
     }
   }
 
@@ -1347,13 +1406,30 @@
 
   function formatTransposeLabel(n) {
     if (n === 0) {
-      return '0';
+      return '0 st';
     }
-    return (n > 0 ? '+' : '') + String(n);
+    if (n > 0) {
+      return '+' + String(n) + ' st';
+    }
+    return '−' + String(Math.abs(n)) + ' st';
+  }
+
+  function formatTransposeAriaLabel(n) {
+    var abs = Math.abs(n);
+    var unit = abs === 1 ? 'semitom' : 'semitons';
+    if (n === 0) {
+      return 'Deslocamento 0 semitons';
+    }
+    if (n > 0) {
+      return 'Deslocamento +' + String(n) + ' ' + unit;
+    }
+    return 'Deslocamento −' + String(abs) + ' ' + unit;
   }
 
   function updateTransposeIndicator() {
     el.transposeIndicator.textContent = formatTransposeLabel(state.transpose);
+    el.transposeIndicator.setAttribute('aria-label', formatTransposeAriaLabel(state.transpose));
+    el.transposeIndicator.setAttribute('title', formatTransposeAriaLabel(state.transpose));
   }
 
   function renderSongBody() {
@@ -1385,16 +1461,42 @@
     }
   }
 
+  function closeSongMorePanel() {
+    if (el.songMorePanel) {
+      el.songMorePanel.hidden = true;
+    }
+    if (el.btnSongMore) {
+      el.btnSongMore.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  function toggleSongMorePanel() {
+    if (!el.songMorePanel || !el.btnSongMore) {
+      return;
+    }
+    var open = el.songMorePanel.hidden;
+    el.songMorePanel.hidden = !open;
+    el.btnSongMore.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
   function updateLocalActionsVisibility(cifra) {
+    var isLocal = !!(cifra && isLocalCifra(cifra));
+    var isDrive = !!(cifra && isDriveCifra(cifra));
     if (el.songLocalActions) {
-      el.songLocalActions.hidden = !(cifra && isLocalCifra(cifra));
+      el.songLocalActions.hidden = !isLocal;
     }
     if (el.songDriveActions) {
-      el.songDriveActions.hidden = !(cifra && isDriveCifra(cifra));
+      el.songDriveActions.hidden = !isDrive;
     }
     if (el.btnUploadDrive) {
       var api = driveApi();
-      el.btnUploadDrive.hidden = !(cifra && isLocalCifra(cifra) && api && api.isConnected() && api.getFolderId());
+      el.btnUploadDrive.hidden = !(isLocal && api && api.isConnected() && api.getFolderId());
+    }
+    if (el.songMoreWrap) {
+      el.songMoreWrap.hidden = !(isLocal || isDrive);
+    }
+    if (!(isLocal || isDrive)) {
+      closeSongMorePanel();
     }
   }
 
@@ -1406,6 +1508,8 @@
     state.view = 'song';
     state.currentId = id;
     state.transpose = getSavedTranspose(id);
+    setAppMode('song');
+    closeSongMorePanel();
 
     el.listToolbar.hidden = true;
     el.songToolbar.hidden = false;
@@ -1418,10 +1522,15 @@
       el.viewImport.hidden = true;
     }
 
-    el.songTitleBar.textContent = cifra.title || id;
-    el.songMeta.innerHTML =
-      '<h2 class="song-meta-title">' + escapeHtml(cifra.title || id) + '</h2>' +
-      '<p class="song-meta-artist">' + escapeHtml(cifra.artist || '') + '</p>';
+    if (cifra.artist) {
+      el.songTitleBar.textContent = cifra.artist + ' — ' + (cifra.title || id);
+    } else {
+      el.songTitleBar.textContent = cifra.title || id;
+    }
+    if (el.songMeta) {
+      el.songMeta.innerHTML = '';
+      el.songMeta.hidden = true;
+    }
     updateLocalActionsVisibility(cifra);
 
     updateTransposeIndicator();
@@ -1434,6 +1543,8 @@
     state.view = 'list';
     state.currentId = null;
     state.editingId = null;
+    setAppMode('list');
+    closeSongMorePanel();
     el.listToolbar.hidden = false;
     el.songToolbar.hidden = true;
     if (el.importToolbar) {
@@ -1801,12 +1912,23 @@
     }
   }
 
+  function updateImportFieldsVisibility() {
+    if (!el.importFields) {
+      return;
+    }
+    var editing = !!state.editingId;
+    var hasContent = !!(el.importContent && String(el.importContent.value || '').replace(/^\s+|\s+$/g, '') !== '');
+    el.importFields.hidden = !(editing || hasContent);
+  }
+
   function resetImportForm() {
+
     if (el.importFile) {
       el.importFile.value = '';
     }
     if (el.importPreview) {
-      el.importPreview.removeAttribute('src');
+      el.importPreview.src =
+        'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
     }
     if (el.importPreviewWrap) {
       el.importPreviewWrap.hidden = true;
@@ -1821,6 +1943,7 @@
       el.importContent.value = '';
     }
     setImportStatus('');
+    updateImportFieldsVisibility();
   }
 
   function setImportUiMode(isEdit) {
@@ -1841,6 +1964,7 @@
     if (el.btnImportSave) {
       el.btnImportSave.textContent = isEdit ? 'Guardar alterações' : 'Guardar';
     }
+    updateImportFieldsVisibility();
   }
 
   function leaveImportOrEdit() {
@@ -1862,6 +1986,7 @@
     state.view = 'import';
     state.editingId = cifra.id;
     state.currentId = cifra.id;
+    setAppMode('import');
 
     el.listToolbar.hidden = true;
     el.songToolbar.hidden = true;
@@ -1885,6 +2010,7 @@
     if (el.importContent) {
       el.importContent.value = cifra.content || '';
     }
+    updateImportFieldsVisibility();
     setImportStatus(
       isDriveCifra(cifra)
         ? 'A editar cifra do Drive. Guarda para actualizar a cache local' +
@@ -1901,6 +2027,7 @@
     state.view = 'import';
     state.editingId = null;
     state.currentId = null;
+    setAppMode('import');
     el.listToolbar.hidden = true;
     el.songToolbar.hidden = true;
     if (el.importToolbar) {
@@ -2141,6 +2268,7 @@
                 setImportStatus(text
                   ? 'OCR concluído. Revê e corrige o alinhamento antes de guardar.'
                   : 'OCR sem texto. Podes colar ou escrever a cifra manualmente.');
+                updateImportFieldsVisibility();
                 return terminateOcrWorker();
               });
           });
@@ -2377,6 +2505,12 @@
   /* —— Eventos —— */
   function bindEvents() {
     el.btnTheme.addEventListener('click', toggleTheme);
+    if (el.btnSources) {
+      el.btnSources.addEventListener('click', toggleSourcesPanel);
+    }
+    if (el.btnSongMore) {
+      el.btnSongMore.addEventListener('click', toggleSongMorePanel);
+    }
     el.btnSync.addEventListener('click', function () {
       syncOffline();
     });
@@ -2465,6 +2599,12 @@
     if (el.btnDriveMain) {
       el.btnDriveMain.addEventListener('click', connectDriveAndPickFolder);
     }
+    if (el.btnDriveAdvanced) {
+      el.btnDriveAdvanced.addEventListener('click', function () {
+        var open = el.driveAdvanced && el.driveAdvanced.hidden;
+        setDriveAdvancedOpen(!!open);
+      });
+    }
     if (el.btnDriveGear) {
       el.btnDriveGear.addEventListener('click', function () {
         var open = el.driveSettings && el.driveSettings.hidden;
@@ -2520,6 +2660,7 @@
   /* —— Boot —— */
   function init() {
     cacheDom();
+    setAppMode('list');
 
     var savedTheme = storageGet(STORAGE_THEME);
     applyTheme(savedTheme === 'light' ? 'light' : 'dark');
