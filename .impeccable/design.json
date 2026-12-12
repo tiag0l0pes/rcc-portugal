@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-12-12T14:00:57Z",
-  "title": "Design System: Cifras",
+  "title": "Design System: Cifra Pocket",
   "extensions": {
     "shadows": [
       { "name": "panel-light", "value": "0 8px 24px rgba(27, 28, 26, 0.16)", "purpose": "Painéis flutuantes e seletor modal de pastas no tema claro." },
@@ -84,7 +84,7 @@
   ],
   "narrative": {
     "northStar": "Folha de Palco",
-    "overview": "Uma folha de cifras legível à distância, com controlos táteis que não competem com a música. O contraste e o alinhamento servem quem toca, mesmo quando o ecrã está num suporte ou a luz é pouca.\n\nO catálogo tem um registo editorial discreto; o leitor deixa a cifra em primeiro plano. Os quatro protótipos orientam a linguagem visual. `styles.css` e `index.html` descrevem a sua aplicação real, sem importar estados de demonstração.",
+    "overview": "Uma folha de cifras legível à distância, com controlos táteis que não competem com a música. O contraste e o alinhamento servem quem toca, mesmo quando o ecrã está num suporte ou a luz é pouca.\n\nO catálogo tem um registo editorial discreto; o leitor deixa a cifra em primeiro plano. Os quatro protótipos orientam a linguagem visual. `styles.css` e `index.html` descrevem a sua aplicação real, sem importar estados de demonstração.\n\nO ícone da Cifra Pocket mostra uma cifra marfim a sair de um bolso sobre fundo verde-pinho.",
     "keyCharacteristics": [
       "Legibilidade à distância.",
       "Controlos táteis e discretos.",

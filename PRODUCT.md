@@ -1,7 +1,9 @@
-# PRODUCT.md — Cifras
+# PRODUCT.md — Cifra Pocket
 
 ## Product
-**Cifras** is a static Progressive Web App for reading guitar/viola chord sheets (cifras) offline, with transpose and font controls suited to playing—not browsing.
+**Cifra Pocket** is a static Progressive Web App for keeping a personal guitar/viola repertoire close at hand. Read and transpose chord sheets (cifras) offline, or capture and edit them between sessions.
+
+**Positioning:** «As tuas cifras sempre à mão». Get to a song and the tools you need quickly, even without an internet connection.
 
 **Job to be done:** Open a cifra offline and play it in the right key.
 
@@ -38,7 +40,7 @@ Secondary: the same people may sync or edit repertoire from a phone or another t
 ## Design context
 | Field | Value |
 |-------|--------|
-| Product name | Cifras |
+| Product name | Cifra Pocket |
 | Mode default for app UI | Operate |
 | Emotional register | Calm, focused, stage-ready |
 | Visual priority | Chord readability over decoration |

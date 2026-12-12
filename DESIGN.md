@@ -1,5 +1,5 @@
 ---
-name: Cifras
+name: Cifra Pocket
 description: Folha de cifras offline, legível à distância e pronta para tocar.
 colors:
   page: "#faf9f5"
@@ -130,7 +130,7 @@ components:
     padding: "{spacing.lg}"
 ---
 
-# Design System: Cifras
+# Design System: Cifra Pocket
 
 ## Overview
 
@@ -139,6 +139,8 @@ components:
 Uma folha de cifras legível à distância, com controlos táteis que não competem com a música. O contraste e o alinhamento servem quem toca, mesmo quando o ecrã está num suporte ou a luz é pouca.
 
 O catálogo tem um registo editorial discreto; o leitor deixa a cifra em primeiro plano. Os quatro protótipos orientam a linguagem visual. `styles.css` e `index.html` descrevem a sua aplicação real, sem importar estados de demonstração.
+
+O ícone da Cifra Pocket é uma folha marfim com acordes sobre a letra, a sair de um bolso sobre fundo verde-pinho. O desenho original está em `icons/cifra-pocket.svg`; os PNG são usados pelo navegador, pela PWA e pelo ecrã principal da Apple.
 
 **Key Characteristics:**
 - Legibilidade à distância.
