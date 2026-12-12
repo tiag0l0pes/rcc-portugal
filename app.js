@@ -282,7 +282,8 @@
     transposeMap: {},
     ocrBusy: false,
     driveBusy: false,
-    folderPickerStack: []
+    folderPickerStack: [],
+    editingId: null
   };
 
   var tesseractLoadPromise = null;
@@ -322,16 +323,21 @@
     el.emptyList = document.getElementById('empty-list');
     el.songMeta = document.getElementById('song-meta');
     el.songLocalActions = document.getElementById('song-local-actions');
+    el.btnEditLocal = document.getElementById('btn-edit-local');
     el.btnExportTxt = document.getElementById('btn-export-txt');
     el.btnDownloadTxt = document.getElementById('btn-download-txt');
     el.btnUploadDrive = document.getElementById('btn-upload-drive');
     el.btnDeleteLocal = document.getElementById('btn-delete-local');
     el.songDriveActions = document.getElementById('song-drive-actions');
+    el.btnEditDrive = document.getElementById('btn-edit-drive');
     el.btnDriveReupload = document.getElementById('btn-drive-reupload');
     el.songBodyWrap = document.getElementById('song-body-wrap');
     el.songBody = document.getElementById('song-body');
     el.songBodyCol2 = document.getElementById('song-body-col2');
     el.btnImportBack = document.getElementById('btn-import-back');
+    el.importToolbarTitle = document.getElementById('import-toolbar-title');
+    el.importHelp = document.getElementById('import-help');
+    el.importPickRow = document.getElementById('import-pick-row');
     el.btnPickImage = document.getElementById('btn-pick-image');
     el.importFile = document.getElementById('import-file');
     el.importPreviewWrap = document.getElementById('import-preview-wrap');
@@ -1491,6 +1497,7 @@
   function showList() {
     state.view = 'list';
     state.currentId = null;
+    state.editingId = null;
     setAppMode('list');
     el.listToolbar.hidden = false;
     el.songToolbar.hidden = true;
@@ -1882,8 +1889,84 @@
     setImportStatus('');
   }
 
+  function setImportUiMode(isEdit) {
+    if (el.importToolbarTitle) {
+      el.importToolbarTitle.textContent = isEdit ? 'Editar cifra' : 'Extrair de imagem';
+    }
+    if (el.importHelp) {
+      el.importHelp.textContent = isEdit
+        ? 'Corrige artista, título e o texto da cifra. Em cifras Drive, ao guardar também tenta actualizar o ficheiro no Google Drive se estiveres ligado.'
+        : 'Fotografa ou escolhe uma imagem da cifra. O texto é extraído no dispositivo (OCR) e podes corrigir antes de guardar.';
+    }
+    if (el.importPickRow) {
+      el.importPickRow.hidden = !!isEdit;
+    }
+    if (el.importPreviewWrap && isEdit) {
+      el.importPreviewWrap.hidden = true;
+    }
+    if (el.btnImportSave) {
+      el.btnImportSave.textContent = isEdit ? 'Guardar alterações' : 'Guardar';
+    }
+  }
+
+  function leaveImportOrEdit() {
+    var editId = state.editingId;
+    state.editingId = null;
+    terminateOcrWorker();
+    if (editId && findCifraById(editId)) {
+      openSong(editId);
+      return;
+    }
+    showList();
+  }
+
+  function openEditCifra(id) {
+    var cifra = findCifraById(id || state.currentId);
+    if (!cifra || !(isLocalCifra(cifra) || isDriveCifra(cifra))) {
+      return;
+    }
+    state.view = 'import';
+    state.editingId = cifra.id;
+    state.currentId = cifra.id;
+    setAppMode('import');
+
+    el.listToolbar.hidden = true;
+    el.songToolbar.hidden = true;
+    if (el.importToolbar) {
+      el.importToolbar.hidden = false;
+    }
+    el.viewList.hidden = true;
+    el.viewSong.hidden = true;
+    if (el.viewImport) {
+      el.viewImport.hidden = false;
+    }
+    updateSongLayoutClass();
+    resetImportForm();
+    setImportUiMode(true);
+    if (el.importArtist) {
+      el.importArtist.value = cifra.artist || '';
+    }
+    if (el.importTitle) {
+      el.importTitle.value = cifra.title || '';
+    }
+    if (el.importContent) {
+      el.importContent.value = cifra.content || '';
+    }
+    setImportStatus(
+      isDriveCifra(cifra)
+        ? 'A editar cifra do Drive. Guarda para actualizar a cache local' +
+          (driveApi() && driveApi().isConnected() ? ' e o ficheiro no Drive.' : '.')
+        : 'A editar cifra local.'
+    );
+    window.scrollTo(0, 0);
+    if (el.importContent) {
+      el.importContent.focus();
+    }
+  }
+
   function openImportView() {
     state.view = 'import';
+    state.editingId = null;
     state.currentId = null;
     setAppMode('import');
     el.listToolbar.hidden = true;
@@ -1898,6 +1981,7 @@
     }
     updateSongLayoutClass();
     resetImportForm();
+    setImportUiMode(false);
     setImportStatus('Escolhe uma imagem para começar.');
     /* Pré-carregar Tesseract em background */
     loadTesseractScript().catch(function () {
@@ -2150,6 +2234,136 @@
       });
   }
 
+  function finishEditAndOpen(id) {
+    state.editingId = null;
+    refreshMergedCifras();
+    openSong(id);
+  }
+
+  function saveEditedLocalCifra(existing, artist, title, content) {
+    var next = [];
+    var i;
+    var updated = null;
+    for (i = 0; i < state.localCifras.length; i++) {
+      if (state.localCifras[i].id === existing.id) {
+        updated = {
+          id: existing.id,
+          artist: artist,
+          title: title,
+          filename: buildFilename(artist, title),
+          content: content,
+          source: 'local',
+          createdAt: existing.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+        next.push(updated);
+      } else {
+        next.push(state.localCifras[i]);
+      }
+    }
+    if (!updated) {
+      setImportStatus('Cifra local já não existe.', true);
+      return;
+    }
+    if (!storageSet(STORAGE_LOCAL_CIFRAS, JSON.stringify(next))) {
+      setImportStatus('Não foi possível guardar (localStorage cheio ou bloqueado).', true);
+      return;
+    }
+    state.localCifras = next;
+    finishEditAndOpen(updated.id);
+  }
+
+  function saveEditedDriveCifra(existing, artist, title, content) {
+    var filename = buildFilename(artist, title);
+    var text = buildTxtExport(artist, title, content);
+    var entry = {
+      id: existing.id,
+      artist: artist,
+      title: title,
+      filename: filename,
+      content: content,
+      source: 'drive',
+      driveFileId: existing.driveFileId || null,
+      modifiedTime: new Date().toISOString()
+    };
+    var next = [];
+    var i;
+    var found = false;
+    for (i = 0; i < state.driveCifras.length; i++) {
+      if (state.driveCifras[i].id === existing.id) {
+        next.push(entry);
+        found = true;
+      } else {
+        next.push(state.driveCifras[i]);
+      }
+    }
+    if (!found) {
+      setImportStatus('Cifra Drive já não existe na cache.', true);
+      return;
+    }
+
+    var syncAt = new Date().toISOString();
+    var api = driveApi();
+    var canUpload = api && api.isConnected() && entry.driveFileId;
+
+    function persistLocalOnly(msg) {
+      saveDriveCifrasToStorage(next, syncAt);
+      applyDriveCifras(next, syncAt);
+      setImportStatus(msg || 'Alterações guardadas na cache local.');
+      finishEditAndOpen(entry.id);
+    }
+
+    if (!canUpload) {
+      persistLocalOnly(
+        'Alterações guardadas na cache. Liga o Drive e usa «Actualizar no Drive» para enviar o ficheiro.'
+      );
+      return;
+    }
+
+    if (el.btnImportSave) {
+      el.btnImportSave.disabled = true;
+    }
+    setImportStatus('A guardar e actualizar no Google Drive…');
+
+    api.uploadTxt({
+      folderId: api.getFolderId(),
+      filename: filename,
+      content: text,
+      fileId: entry.driveFileId
+    }).then(function (result) {
+      entry.driveFileId = result.id || entry.driveFileId;
+      entry.id = 'drive-' + entry.driveFileId;
+      entry.filename = result.name || filename;
+      entry.modifiedTime = new Date().toISOString();
+      next = [];
+      for (i = 0; i < state.driveCifras.length; i++) {
+        if (state.driveCifras[i].driveFileId === entry.driveFileId ||
+            state.driveCifras[i].id === existing.id) {
+          next.push(entry);
+        } else {
+          next.push(state.driveCifras[i]);
+        }
+      }
+      saveDriveCifrasToStorage(next, syncAt);
+      applyDriveCifras(next, syncAt);
+      if (el.btnImportSave) {
+        el.btnImportSave.disabled = false;
+      }
+      finishEditAndOpen(entry.id);
+    }).catch(function (err) {
+      if (el.btnImportSave) {
+        el.btnImportSave.disabled = false;
+      }
+      saveDriveCifrasToStorage(next, syncAt);
+      applyDriveCifras(next, syncAt);
+      window.alert(
+        'Cache local actualizada, mas o Drive falhou: ' +
+        (err && err.message ? err.message : String(err))
+      );
+      finishEditAndOpen(entry.id);
+    });
+  }
+
   function saveImportedCifra() {
     var artist = el.importArtist.value.replace(/^\s+|\s+$/g, '');
     var title = el.importTitle.value.replace(/^\s+|\s+$/g, '');
@@ -2162,6 +2376,25 @@
     if (!content.replace(/^\s+|\s+$/g, '')) {
       setImportStatus('O corpo da cifra está vazio.', true);
       el.importContent.focus();
+      return;
+    }
+
+    if (state.editingId) {
+      var existing = findCifraById(state.editingId);
+      if (!existing) {
+        setImportStatus('Cifra a editar já não existe.', true);
+        state.editingId = null;
+        return;
+      }
+      if (isLocalCifra(existing)) {
+        saveEditedLocalCifra(existing, artist, title, content);
+        return;
+      }
+      if (isDriveCifra(existing)) {
+        saveEditedDriveCifra(existing, artist, title, content);
+        return;
+      }
+      setImportStatus('Só é possível editar cifras locais ou do Drive.', true);
       return;
     }
 
@@ -2244,15 +2477,19 @@
       el.btnImport.addEventListener('click', openImportView);
     }
     if (el.btnImportBack) {
-      el.btnImportBack.addEventListener('click', function () {
-        terminateOcrWorker();
-        showList();
-      });
+      el.btnImportBack.addEventListener('click', leaveImportOrEdit);
     }
     if (el.btnImportCancel) {
-      el.btnImportCancel.addEventListener('click', function () {
-        terminateOcrWorker();
-        showList();
+      el.btnImportCancel.addEventListener('click', leaveImportOrEdit);
+    }
+    if (el.btnEditLocal) {
+      el.btnEditLocal.addEventListener('click', function () {
+        openEditCifra(state.currentId);
+      });
+    }
+    if (el.btnEditDrive) {
+      el.btnEditDrive.addEventListener('click', function () {
+        openEditCifra(state.currentId);
       });
     }
     if (el.btnPickImage) {
