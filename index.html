@@ -20,7 +20,6 @@
     <div class="header-row header-main header-list-chrome">
       <h1 id="app-title" class="app-title">Cifras</h1>
       <div class="header-actions">
-        <button type="button" id="btn-theme" class="btn btn-icon-text" title="Mudar para tema claro" aria-label="Mudar para tema claro">Tema</button>
         <button type="button" id="btn-sources" class="btn btn-sources" aria-expanded="false" aria-controls="sources-panel">Fontes</button>
       </div>
     </div>
@@ -34,6 +33,9 @@
     </div>
 
     <div id="sources-panel" class="sources-panel header-list-chrome" hidden>
+      <div class="sources-block sources-theme-block">
+        <button type="button" id="btn-theme" class="btn" title="Mudar para tema claro" aria-label="Mudar para tema claro">Tema claro</button>
+      </div>
       <div class="sources-block">
         <button type="button" id="btn-sync" class="btn btn-sync" title="Sincronizar e guardar offline">Sincronizar Offline</button>
       </div>
@@ -132,16 +134,21 @@
 
     <section id="view-song" class="view view-song" hidden>
       <div id="song-meta" class="song-meta"></div>
-      <div id="song-local-actions" class="song-local-actions" hidden>
-        <button type="button" id="btn-edit-local" class="btn btn-compact">Editar</button>
-        <button type="button" id="btn-export-txt" class="btn btn-compact">Copiar .txt</button>
-        <button type="button" id="btn-download-txt" class="btn btn-compact">Exportar .txt</button>
-        <button type="button" id="btn-upload-drive" class="btn btn-compact">Guardar no Drive</button>
-        <button type="button" id="btn-delete-local" class="btn btn-compact btn-danger">Apagar local</button>
-      </div>
-      <div id="song-drive-actions" class="song-local-actions" hidden>
-        <button type="button" id="btn-edit-drive" class="btn btn-compact">Editar</button>
-        <button type="button" id="btn-drive-reupload" class="btn btn-compact">Actualizar no Drive</button>
+      <div id="song-more-wrap" class="song-more-wrap" hidden>
+        <button type="button" id="btn-song-more" class="btn btn-compact btn-song-more" aria-expanded="false" aria-controls="song-more-panel">Mais…</button>
+        <div id="song-more-panel" class="song-more-panel" hidden>
+          <div id="song-local-actions" class="song-local-actions" hidden>
+            <button type="button" id="btn-edit-local" class="btn btn-compact">Editar</button>
+            <button type="button" id="btn-export-txt" class="btn btn-compact">Copiar .txt</button>
+            <button type="button" id="btn-download-txt" class="btn btn-compact">Exportar .txt</button>
+            <button type="button" id="btn-upload-drive" class="btn btn-compact">Guardar no Drive</button>
+            <button type="button" id="btn-delete-local" class="btn btn-compact btn-danger">Apagar local</button>
+          </div>
+          <div id="song-drive-actions" class="song-local-actions" hidden>
+            <button type="button" id="btn-edit-drive" class="btn btn-compact">Editar</button>
+            <button type="button" id="btn-drive-reupload" class="btn btn-compact">Actualizar no Drive</button>
+          </div>
+        </div>
       </div>
       <div id="song-body-wrap" class="song-body-wrap">
         <pre id="song-body" class="song-body"></pre>

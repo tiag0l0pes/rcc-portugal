@@ -322,6 +322,9 @@
     el.songList = document.getElementById('song-list');
     el.emptyList = document.getElementById('empty-list');
     el.songMeta = document.getElementById('song-meta');
+    el.songMoreWrap = document.getElementById('song-more-wrap');
+    el.btnSongMore = document.getElementById('btn-song-more');
+    el.songMorePanel = document.getElementById('song-more-panel');
     el.songLocalActions = document.getElementById('song-local-actions');
     el.btnEditLocal = document.getElementById('btn-edit-local');
     el.btnExportTxt = document.getElementById('btn-export-txt');
@@ -1443,16 +1446,42 @@
     }
   }
 
+  function closeSongMorePanel() {
+    if (el.songMorePanel) {
+      el.songMorePanel.hidden = true;
+    }
+    if (el.btnSongMore) {
+      el.btnSongMore.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  function toggleSongMorePanel() {
+    if (!el.songMorePanel || !el.btnSongMore) {
+      return;
+    }
+    var open = el.songMorePanel.hidden;
+    el.songMorePanel.hidden = !open;
+    el.btnSongMore.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
   function updateLocalActionsVisibility(cifra) {
+    var isLocal = !!(cifra && isLocalCifra(cifra));
+    var isDrive = !!(cifra && isDriveCifra(cifra));
     if (el.songLocalActions) {
-      el.songLocalActions.hidden = !(cifra && isLocalCifra(cifra));
+      el.songLocalActions.hidden = !isLocal;
     }
     if (el.songDriveActions) {
-      el.songDriveActions.hidden = !(cifra && isDriveCifra(cifra));
+      el.songDriveActions.hidden = !isDrive;
     }
     if (el.btnUploadDrive) {
       var api = driveApi();
-      el.btnUploadDrive.hidden = !(cifra && isLocalCifra(cifra) && api && api.isConnected() && api.getFolderId());
+      el.btnUploadDrive.hidden = !(isLocal && api && api.isConnected() && api.getFolderId());
+    }
+    if (el.songMoreWrap) {
+      el.songMoreWrap.hidden = !(isLocal || isDrive);
+    }
+    if (!(isLocal || isDrive)) {
+      closeSongMorePanel();
     }
   }
 
@@ -1465,6 +1494,7 @@
     state.currentId = id;
     state.transpose = getSavedTranspose(id);
     setAppMode('song');
+    closeSongMorePanel();
 
     el.listToolbar.hidden = true;
     el.songToolbar.hidden = false;
@@ -1499,6 +1529,7 @@
     state.currentId = null;
     state.editingId = null;
     setAppMode('list');
+    closeSongMorePanel();
     el.listToolbar.hidden = false;
     el.songToolbar.hidden = true;
     if (el.importToolbar) {
@@ -2447,6 +2478,9 @@
     el.btnTheme.addEventListener('click', toggleTheme);
     if (el.btnSources) {
       el.btnSources.addEventListener('click', toggleSourcesPanel);
+    }
+    if (el.btnSongMore) {
+      el.btnSongMore.addEventListener('click', toggleSongMorePanel);
     }
     el.btnSync.addEventListener('click', function () {
       syncOffline();

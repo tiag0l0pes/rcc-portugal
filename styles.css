@@ -691,18 +691,49 @@ html[data-theme="dark"] .drive-status.is-error {
   background: var(--bg-list-hover);
 }
 
+.song-more-wrap {
+  margin: 0 0 12px;
+}
+
+.btn-song-more {
+  min-width: auto;
+}
+
+.btn-song-more[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.song-more-panel {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-list);
+}
+
 .song-local-actions {
   display: -webkit-flex;
   display: flex;
   -webkit-flex-wrap: wrap;
   flex-wrap: wrap;
-  margin: 0 0 16px;
+  margin: 0;
+}
+
+.song-local-actions + .song-local-actions {
+  margin-top: 4px;
 }
 
 .song-local-actions .btn {
   min-height: 44px;
   margin: 0 10px 10px 0;
   padding: 10px 12px;
+}
+
+.sources-theme-block .btn {
+  width: 100%;
+  max-width: 280px;
+  min-height: 44px;
 }
 
 .btn-danger {
