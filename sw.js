@@ -11,8 +11,8 @@ var VENDOR_CACHE = 'cifras-v19-vendor';
 var SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './app.js',
+  './styles.css?v=20',
+  './app.js?v=20',
   './drive.js',
   './drive-config.js',
   './oauth-callback.html',

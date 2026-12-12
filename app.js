@@ -272,6 +272,8 @@
     cifras: [],
     syncAt: null,
     driveSyncAt: null,
+    repoMemoryOnly: false,
+    repoStorageFailed: false,
     theme: 'dark',
     view: 'list',
     currentId: null,
@@ -501,7 +503,7 @@
   }
 
   function updateSyncStatus() {
-    var repoCount = state.repoCifras.length;
+    var repoCount = state.repoMemoryOnly ? 0 : state.repoCifras.length;
     var driveCount = state.driveCifras.length;
     var localCount = state.localCifras.length;
     var parts = [];
@@ -516,8 +518,13 @@
     }
     var joined = parts.join(' + ');
     var syncAt = [state.syncAt, state.driveSyncAt].filter(Boolean).sort().pop();
-    setSyncStatus(joined ? joined + ' offline' + (syncAt ? ' · ' + formatDateTime(syncAt) : '')
-      : 'Sem cifras guardadas offline.', joined ? 'ready' : 'empty');
+    var summary = joined ? joined + ' offline' + (syncAt ? ' · ' + formatDateTime(syncAt) : '')
+      : 'Sem cifras guardadas offline.';
+    if (state.repoStorageFailed) {
+      setSyncStatus('Não foi possível guardar o catálogo atualizado. ' + summary, 'error');
+    } else {
+      setSyncStatus(summary, joined ? 'ready' : 'empty');
+    }
   }
 
   function setSyncStatus(text, status) {
@@ -526,11 +533,6 @@
   }
 
   /* —— Persistência de cifras (repo) —— */
-  function saveCifrasToStorage(cifras, syncAt) {
-    storageSet(STORAGE_CIFRAS, JSON.stringify(cifras));
-    storageSet(STORAGE_SYNC_AT, syncAt);
-  }
-
   function loadCifrasFromStorage() {
     var raw = storageGet(STORAGE_CIFRAS);
     var syncAt = storageGet(STORAGE_SYNC_AT);
@@ -636,11 +638,16 @@
     }
   }
 
-  function saveDriveCifrasToStorage(cifras, syncAt) {
-    storageSet(STORAGE_DRIVE_CIFRAS, JSON.stringify(cifras));
-    if (syncAt) {
-      storageSet(STORAGE_DRIVE_SYNC_AT, syncAt);
+  function persistDriveCifras(cifras, syncAt) {
+    if (!storageSet(STORAGE_DRIVE_CIFRAS, JSON.stringify(cifras))) {
+      return false;
     }
+    if (syncAt && storageSet(STORAGE_DRIVE_SYNC_AT, syncAt)) {
+      applyDriveCifras(cifras, syncAt);
+    } else {
+      applyDriveCifras(cifras, state.driveSyncAt);
+    }
+    return true;
   }
 
   function applyDriveCifras(cifras, syncAt) {
@@ -960,8 +967,9 @@
     return api.syncFolderToCifras(api.getFolderId(), parseDriveFilename)
       .then(function (cifras) {
         var syncAt = new Date().toISOString();
-        saveDriveCifrasToStorage(cifras, syncAt);
-        applyDriveCifras(cifras, syncAt);
+        if (!persistDriveCifras(cifras, syncAt)) {
+          throw new Error('Não foi possível guardar o Drive offline. As cifras já guardadas foram mantidas.');
+        }
         if (state.view === 'list') {
           renderList();
         }
@@ -1660,9 +1668,10 @@
   }
 
   /* —— Sincronização —— */
-  function applyRepoCifras(cifras, syncAt) {
+  function applyRepoCifras(cifras, syncAt, memoryOnly) {
     state.repoCifras = Array.isArray(cifras) ? cifras : [];
     state.syncAt = syncAt || null;
+    state.repoMemoryOnly = !!memoryOnly;
     refreshMergedCifras();
     if (state.view === 'list') {
       renderList();
@@ -1701,15 +1710,23 @@
       .then(function (data) {
         var cifras = Array.isArray(data) ? data : (data && data.cifras ? data.cifras : []);
         if (fromCache) {
-          if (!state.repoCifras.length && cifras.length) {
+          if ((!state.repoCifras.length || state.repoMemoryOnly) && cifras.length) {
             storageSet(STORAGE_CIFRAS, JSON.stringify(cifras));
             applyRepoCifras(cifras, state.syncAt);
           }
           updateSyncStatus();
           return null;
         }
-        saveCifrasToStorage(cifras, syncAt);
-        applyRepoCifras(cifras, syncAt);
+        state.repoStorageFailed = !storageSet(STORAGE_CIFRAS, JSON.stringify(cifras));
+        if (!state.repoStorageFailed) {
+          var dateSaved = storageSet(STORAGE_SYNC_AT, syncAt);
+          applyRepoCifras(cifras, dateSaved ? syncAt : state.syncAt);
+        } else if (!state.repoCifras.length || state.repoMemoryOnly) {
+          /* Sem cópia anterior, continuar a disponibilizar o catálogo enquanto está em memória. */
+          applyRepoCifras(cifras, null, true);
+        } else {
+          updateSyncStatus();
+        }
         if (!shouldSyncDrive) {
           return null;
         }
@@ -1717,13 +1734,13 @@
         return syncDriveFolder().then(function () {
           updateSyncStatus();
         }).catch(function (driveErr) {
-          updateSyncStatus();
+          setSyncStatus('O Drive não foi atualizado. Vê os detalhes em Fontes.', 'error');
           console.warn('Drive sync failed:', driveErr);
         });
       })
       .catch(function (err) {
         /* Manter dados locais se existirem */
-        var total = state.cifras.length;
+        var total = (state.repoMemoryOnly ? 0 : state.repoCifras.length) + state.driveCifras.length + state.localCifras.length;
         if (total > 0) {
           setSyncStatus('Sem ligação. A usar ' + total + (total === 1 ? ' cifra' : ' cifras') + ' offline.', 'ready');
         } else {
@@ -1955,8 +1972,7 @@
         next.push(entry);
       }
       var syncAt = new Date().toISOString();
-      saveDriveCifrasToStorage(next, syncAt);
-      applyDriveCifras(next, syncAt);
+      var cached = persistDriveCifras(next, syncAt);
       if (el.btnUploadDrive) {
         el.btnUploadDrive.disabled = false;
       }
@@ -1964,9 +1980,10 @@
         el.btnDriveReupload.disabled = false;
       }
       refreshDriveConnectionUi();
-      window.alert(result.created
+      var uploadMsg = result.created
         ? 'Cifra criada no Google Drive.'
-        : 'Cifra actualizada no Google Drive.');
+        : 'Cifra atualizada no Google Drive.';
+      window.alert(uploadMsg + (cached ? '' : ' Não foi possível atualizar a cópia offline.'));
       updateLocalActionsVisibility(findCifraById(state.currentId));
     }).catch(function (err) {
       if (el.btnUploadDrive) {
@@ -2460,8 +2477,10 @@
     var canUpload = api && api.isConnected() && entry.driveFileId;
 
     function persistLocalOnly(msg) {
-      saveDriveCifrasToStorage(next, syncAt);
-      applyDriveCifras(next, syncAt);
+      if (!persistDriveCifras(next, syncAt)) {
+        setImportStatus('Não foi possível guardar as alterações offline. O texto fica aberto para copiares ou tentares de novo.', true);
+        return;
+      }
       setImportStatus(msg || 'Alterações guardadas na cache local.');
       finishEditAndOpen(entry.id);
     }
@@ -2497,18 +2516,24 @@
           next.push(state.driveCifras[i]);
         }
       }
-      saveDriveCifrasToStorage(next, syncAt);
-      applyDriveCifras(next, syncAt);
+      var cached = persistDriveCifras(next, syncAt);
       if (el.btnImportSave) {
         el.btnImportSave.disabled = false;
+      }
+      if (!cached) {
+        setImportStatus('Alterações guardadas no Drive, mas a cópia offline não foi atualizada.', true);
+        return;
       }
       finishEditAndOpen(entry.id);
     }).catch(function (err) {
       if (el.btnImportSave) {
         el.btnImportSave.disabled = false;
       }
-      saveDriveCifrasToStorage(next, syncAt);
-      applyDriveCifras(next, syncAt);
+      var cached = persistDriveCifras(next, syncAt);
+      if (!cached) {
+        setImportStatus('Não foi possível guardar no Drive nem neste dispositivo. Podes copiar as alterações.', true);
+        return;
+      }
       window.alert(
         'Cache local actualizada, mas o Drive falhou: ' +
         (err && err.message ? err.message : String(err))
@@ -2774,6 +2799,15 @@
         closeSongMorePanel();
       }
     });
+    document.addEventListener('focus', function (ev) {
+      if (!el.sourcesPanel.hidden && el.driveFolderModal.hidden &&
+          !el.sourcesPanel.contains(ev.target) && !el.btnSources.contains(ev.target)) {
+        closeSourcesPanel();
+      }
+      if (!el.songMorePanel.hidden && !el.songMoreWrap.contains(ev.target)) {
+        closeSongMorePanel();
+      }
+    }, true);
     document.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Escape') {
         return;
