@@ -150,7 +150,7 @@ body[data-mode="import"] .app-header {
 }
 
 .sources-block {
-  margin: 0 0 8px;
+  margin: 0 0 12px;
 }
 
 .sources-block:last-child {
@@ -221,15 +221,17 @@ body[data-mode="import"] .app-header {
 }
 
 .btn-compact {
-  min-width: 40px;
-  padding: 7px 9px;
-  font-size: 0.85rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 12px;
+  font-size: 0.9rem;
 }
 
 .btn-back {
   -webkit-flex-shrink: 0;
   flex-shrink: 0;
-  padding: 7px 12px;
+  min-height: 44px;
+  padding: 10px 14px;
 }
 
 /* —— Pesquisa —— */
@@ -319,7 +321,7 @@ body[data-mode="import"] .app-header {
 }
 
 .song-title-bar {
-  margin-left: 10px;
+  margin-left: 12px;
   font-size: 0.95rem;
   font-weight: 600;
   white-space: nowrap;
@@ -333,7 +335,17 @@ body[data-mode="import"] .app-header {
 .toolbar-controls {
   -webkit-flex-wrap: wrap;
   flex-wrap: wrap;
-  margin-top: 10px;
+  margin-top: 12px;
+}
+
+.toolbar-transpose {
+  margin-top: 12px;
+}
+
+.toolbar-reading {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
 }
 
 .control-group {
@@ -341,24 +353,30 @@ body[data-mode="import"] .app-header {
   display: flex;
   -webkit-align-items: center;
   align-items: center;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+  margin-left: -8px;
 }
 
-.control-group > * + * {
-  margin-left: 4px;
+.control-group > * {
+  margin-top: 4px;
+  margin-bottom: 4px;
+  margin-left: 8px;
 }
 
 .transpose-group {
-  margin-right: 12px;
-  margin-bottom: 4px;
+  margin-right: 0;
+  margin-bottom: 0;
+  width: 100%;
 }
 
 .font-group {
-  margin-right: 12px;
-  margin-bottom: 4px;
+  margin-right: 8px;
+  margin-bottom: 0;
 }
 
 .layout-group {
-  margin-bottom: 4px;
+  margin-bottom: 0;
 }
 
 .btn-compact.is-active {
@@ -369,11 +387,13 @@ body[data-mode="import"] .app-header {
 
 .transpose-indicator {
   display: inline-block;
-  min-width: 4.5em;
-  padding: 7px 6px;
+  min-width: 4.75em;
+  min-height: 44px;
+  padding: 10px 8px;
   text-align: center;
   font-weight: 700;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
   color: var(--accent);
   border: 1px solid transparent;
@@ -386,9 +406,9 @@ body[data-mode="import"] .app-header {
 
 .btn-transpose-reset {
   min-width: auto;
-  padding-left: 10px;
-  padding-right: 10px;
-  font-size: 0.8rem;
+  padding-left: 12px;
+  padding-right: 12px;
+  font-size: 0.85rem;
 }
 
 .drive-advanced {
@@ -498,18 +518,20 @@ html[data-theme="dark"] .song-list-badge-drive {
 }
 
 .drive-main-btn {
-  margin: 0 8px 0 0;
+  min-height: 44px;
+  margin: 0 10px 8px 0;
 }
 
 .drive-bar .btn-compact {
-  margin: 0 8px 0 0;
+  margin: 0 10px 8px 0;
 }
 
 .drive-gear-btn {
-  margin: 0;
+  margin: 0 0 8px 0;
   font-size: 1.15rem;
   line-height: 1;
-  min-width: 40px;
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .drive-settings {
@@ -644,11 +666,13 @@ html[data-theme="dark"] .drive-status.is-error {
   display: flex;
   -webkit-flex-wrap: wrap;
   flex-wrap: wrap;
-  margin: -4px 0 14px;
+  margin: 0 0 16px;
 }
 
 .song-local-actions .btn {
-  margin: 4px 8px 4px 0;
+  min-height: 44px;
+  margin: 0 10px 10px 0;
+  padding: 10px 12px;
 }
 
 .btn-danger {
