@@ -100,6 +100,13 @@ html[data-theme="dark"] {
   }
 }
 
+@supports selector(:focus-visible) {
+  .btn:focus:not(:focus-visible),
+  .song-list-item:focus:not(:focus-visible) {
+    outline: none;
+  }
+}
+
 *,
 *::before,
 *::after {
@@ -520,6 +527,17 @@ body[data-mode="import"] .header-list-chrome {
 .import-toolbar .song-title-bar {
   margin-left: 12px;
   white-space: normal;
+}
+
+.import-save-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 4px -8px 0 0;
+}
+
+.import-save-actions .btn {
+  margin: 4px 8px 0 0;
 }
 
 .song-byline {
@@ -1174,7 +1192,7 @@ body[data-mode="import"] .header-list-chrome {
 .import-content {
   display: block;
   width: 100%;
-  margin: 0 0 14px;
+  margin: 0;
   padding: 12px;
   font-family: var(--font-mono);
   font-size: 1rem;
@@ -1230,6 +1248,17 @@ body[data-mode="import"] .header-list-chrome {
 
   .song-title-bar {
     font-size: 2.125rem;
+  }
+
+  .import-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .import-save-actions {
+    flex-shrink: 0;
+    margin: -4px -8px 0 12px;
   }
 
   .song-body-wrap,

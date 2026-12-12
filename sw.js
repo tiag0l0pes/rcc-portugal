@@ -103,7 +103,11 @@ self.addEventListener('fetch', function (event) {
       }).catch(function () {
         return caches.match('./cifras.json').then(function (cached) {
           if (cached) {
-            return cached;
+            return cached.text().then(function (body) {
+              return new Response(body, {
+                headers: { 'Content-Type': 'application/json', 'X-Cifras-Cache': 'offline' }
+              });
+            });
           }
           return new Response(null, { status: 503 });
         });

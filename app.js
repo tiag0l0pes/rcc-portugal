@@ -289,6 +289,7 @@
 
   var tesseractLoadPromise = null;
   var activeOcrWorker = null;
+  var importSession = 0;
 
   /* —— DOM —— */
   var el = {};
@@ -353,6 +354,7 @@
     el.importPreview = document.getElementById('import-preview');
     el.importStatus = document.getElementById('import-status');
     el.importFields = document.getElementById('import-fields');
+    el.importSaveActions = document.getElementById('import-save-actions');
     el.importArtist = document.getElementById('import-artist');
     el.importTitle = document.getElementById('import-title');
     el.importContent = document.getElementById('import-content');
@@ -513,7 +515,7 @@
       parts.push(localCount + (localCount === 1 ? ' local' : ' locais'));
     }
     var joined = parts.join(' + ');
-    var syncAt = [state.syncAt, state.driveSyncAt].sort().filter(Boolean).pop();
+    var syncAt = [state.syncAt, state.driveSyncAt].filter(Boolean).sort().pop();
     setSyncStatus(joined ? joined + ' offline' + (syncAt ? ' · ' + formatDateTime(syncAt) : '')
       : 'Sem cifras guardadas offline.', joined ? 'ready' : 'empty');
   }
@@ -1686,16 +1688,26 @@
     var syncAt = new Date().toISOString();
     var api = driveApi();
     var shouldSyncDrive = !!(api && api.isConnected() && api.getFolderId());
+    var fromCache = false;
 
     return fetch(url, { cache: 'no-store' })
       .then(function (res) {
         if (!res.ok) {
           throw new Error('HTTP ' + res.status);
         }
+        fromCache = res.headers.get('X-Cifras-Cache') === 'offline';
         return res.json();
       })
       .then(function (data) {
         var cifras = Array.isArray(data) ? data : (data && data.cifras ? data.cifras : []);
+        if (fromCache) {
+          if (!state.repoCifras.length && cifras.length) {
+            storageSet(STORAGE_CIFRAS, JSON.stringify(cifras));
+            applyRepoCifras(cifras, state.syncAt);
+          }
+          updateSyncStatus();
+          return null;
+        }
         saveCifrasToStorage(cifras, syncAt);
         applyRepoCifras(cifras, syncAt);
         if (!shouldSyncDrive) {
@@ -1981,17 +1993,18 @@
     }
   }
 
-  function updateImportFieldsVisibility() {
+  function updateImportFieldsVisibility(allowManualEntry) {
     if (!el.importFields) {
       return;
     }
     var editing = !!state.editingId;
     var hasContent = !!(el.importContent && String(el.importContent.value || '').replace(/^\s+|\s+$/g, '') !== '');
-    el.importFields.hidden = !(editing || hasContent);
+    el.importFields.hidden = !(editing || hasContent || allowManualEntry);
+    el.importSaveActions.hidden = el.importFields.hidden;
   }
 
   function resetImportForm() {
-
+    importSession += 1;
     if (el.importFile) {
       el.importFile.value = '';
     }
@@ -2033,6 +2046,7 @@
 
   function leaveImportOrEdit() {
     var editId = state.editingId;
+    importSession += 1;
     state.editingId = null;
     terminateOcrWorker();
     if (editId && findCifraById(editId)) {
@@ -2273,6 +2287,7 @@
       return;
     }
     state.ocrBusy = true;
+    var session = importSession;
     if (el.btnPickImage) {
       el.btnPickImage.disabled = true;
     }
@@ -2283,6 +2298,9 @@
 
     preprocessImageFile(file)
       .then(function (prepared) {
+        if (session !== importSession) {
+          return null;
+        }
         if (el.importPreview && prepared.previewUrl) {
           el.importPreview.src = prepared.previewUrl;
           el.importPreviewWrap.hidden = false;
@@ -2290,6 +2308,9 @@
         setImportStatus('A carregar motor OCR…');
         return loadTesseractScript().then(function (Tesseract) {
           return terminateOcrWorker().then(function () {
+            if (session !== importSession) {
+              return null;
+            }
             var base = tesseractVendorBase();
             var worker = Tesseract.createWorker({
               workerPath: base + 'worker.min.js',
@@ -2297,7 +2318,7 @@
               corePath: base + 'tesseract-core.wasm.js',
               workerBlobURL: false,
               logger: function (m) {
-                if (!m || !m.status) {
+                if (session !== importSession || !m || !m.status) {
                   return;
                 }
                 var pct = typeof m.progress === 'number'
@@ -2316,10 +2337,15 @@
                 return worker.initialize(OCR_LANG);
               })
               .then(function () {
-                setImportStatus('A extrair texto…');
+                if (session === importSession) {
+                  setImportStatus('A extrair texto…');
+                }
                 return worker.recognize(prepared.canvas);
               })
               .then(function (result) {
+                if (session !== importSession) {
+                  return terminateOcrWorker();
+                }
                 var text = normalizeOcrText(result && result.data ? result.data.text : '');
                 el.importContent.value = text;
                 var guess = guessMetaFromContent(text);
@@ -2332,19 +2358,22 @@
                 setImportStatus(text
                   ? 'OCR concluído. Revê e corrige o alinhamento antes de guardar.'
                   : 'OCR sem texto. Podes colar ou escrever a cifra manualmente.');
-                updateImportFieldsVisibility();
+                updateImportFieldsVisibility(true);
                 return terminateOcrWorker();
               });
           });
         });
       })
       .catch(function (err) {
-        console.warn('OCR failed:', err);
-        setImportStatus(
-          (err && err.message ? err.message : 'Falha no OCR') +
-          '. Podes colar ou escrever a cifra manualmente.',
-          true
-        );
+        if (session === importSession) {
+          console.warn('OCR failed:', err);
+          setImportStatus(
+            (err && err.message ? err.message : 'Falha no OCR') +
+            '. Podes colar ou escrever a cifra manualmente.',
+            true
+          );
+          updateImportFieldsVisibility(true);
+        }
         return terminateOcrWorker();
       })
       .then(function () {

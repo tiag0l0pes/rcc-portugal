@@ -142,11 +142,15 @@
     </div>
 
     <div id="import-toolbar" class="import-toolbar" hidden>
-      <div class="toolbar-row">
+      <div class="toolbar-row import-identity">
         <button type="button" id="btn-import-back" class="btn btn-icon btn-back" title="Voltar" aria-label="Voltar">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 5-7 7 7 7m-7-7h16"/></svg>
         </button>
         <h1 id="import-toolbar-title" class="song-title-bar" tabindex="-1">Extrair de imagem</h1>
+      </div>
+      <div id="import-save-actions" class="import-save-actions" hidden>
+        <button type="button" id="btn-import-copy" class="btn">Copiar .txt</button>
+        <button type="button" id="btn-import-save" class="btn btn-sync">Guardar localmente</button>
       </div>
     </div>
     </div>
@@ -215,11 +219,6 @@
 
           <label class="import-field-label" for="import-content">Cifra</label>
           <textarea id="import-content" class="import-content" rows="16" spellcheck="false" placeholder="Revê os acordes e o alinhamento da letra…"></textarea>
-
-          <div class="import-actions">
-            <button type="button" id="btn-import-copy" class="btn">Copiar .txt</button>
-            <button type="button" id="btn-import-save" class="btn btn-sync">Guardar</button>
-          </div>
         </div>
 
         <div class="import-actions">

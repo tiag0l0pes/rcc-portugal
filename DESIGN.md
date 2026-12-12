@@ -19,6 +19,6 @@ Títulos editoriais em Instrument Serif, interface em Instrument Sans e leitor/e
 
 - **Catálogo:** título, estado offline, pesquisa e filtros com contagens reais. Cartões com título/artista e um selo de tom apenas quando o ficheiro o declara. As fontes de dados e opções ficam num painel que não desloca a lista.
 - **Leitor:** a transposição fica ao polegar no telemóvel e junto dos controlos de leitura no iPad. Alterar o tom acende o indicador em âmbar e mantém os acordes realinhados sobre a letra. A folha não quebra linhas; o scroll horizontal preserva as cifras mais largas. `Mais…` abre sobre a folha, sem a empurrar.
-- **Importação e edição:** escolha da imagem num cartão de captura e edição numa superfície separada, com campos lado a lado no iPad. Os campos continuam escondidos até haver texto ou uma cifra para editar.
+- **Importação e edição:** escolha da imagem num cartão de captura e edição numa superfície separada, com campos lado a lado no iPad. Os campos e ações aparecem depois do OCR ou ao editar. Se o reconhecimento falhar, é possível preencher os campos manualmente. Guardar e copiar ficam no cabeçalho durante a edição.
 
 Os protótipos orientam a interface, mas não fornecem estados de aplicação: a app não inclui os dados de exemplo, navegação inativa, Tailwind/CDN ou novos requisitos de rede.
