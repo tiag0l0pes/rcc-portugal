@@ -41,24 +41,30 @@
       </div>
       <div id="drive-bar" class="drive-bar sources-block">
         <button type="button" id="btn-drive-main" class="btn drive-main-btn">Ligar Drive</button>
-        <button type="button" id="btn-drive-sync" class="btn btn-compact" hidden title="Sincronizar pasta Drive">Sync</button>
+        <button type="button" id="btn-drive-sync" class="btn btn-compact" hidden title="Sincronizar pasta do Drive">Sincronizar</button>
         <button type="button" id="btn-drive-gear" class="btn btn-icon drive-gear-btn" title="Definições Google Drive" aria-label="Definições Google Drive" aria-expanded="false">⚙</button>
       </div>
       <p id="drive-status" class="drive-status" aria-live="polite"></p>
 
       <div id="drive-settings" class="drive-settings" hidden>
         <p class="drive-help">
-          O Client ID vem pré-configurado. Login via <strong>Google Identity Services</strong> (popup),
-          sem <code>client_secret</code>. Scope: <code>drive</code>. Em consent <strong>Testing</strong>,
-          o email tem de estar em Test users. Em Google Cloud, configura
-          <strong>Authorized JavaScript origins</strong> (o origin desta app).
+          Liga a tua conta Google e escolhe a pasta das cifras (<code>.txt</code>).
+          Ficam disponíveis nesta app, mesmo offline.
         </p>
-        <p class="drive-help" id="drive-redirect-hint"></p>
-        <label class="import-field-label" for="drive-client-id">OAuth Client ID</label>
-        <input type="text" id="drive-client-id" class="import-input" autocomplete="off" spellcheck="false" placeholder="….apps.googleusercontent.com">
         <div class="drive-actions">
-          <button type="button" id="btn-drive-save-config" class="btn btn-compact">Guardar Client ID</button>
           <button type="button" id="btn-drive-disconnect" class="btn btn-compact" hidden>Sair da conta</button>
+        </div>
+        <button type="button" id="btn-drive-advanced" class="btn btn-compact btn-drive-advanced" aria-expanded="false" aria-controls="drive-advanced">Avançado</button>
+        <div id="drive-advanced" class="drive-advanced" hidden>
+          <p class="drive-help">
+            Só precisas disto se o login falhar ou quiseres usar outro Client ID do Google Cloud.
+          </p>
+          <p class="drive-help" id="drive-redirect-hint"></p>
+          <label class="import-field-label" for="drive-client-id">Client ID</label>
+          <input type="text" id="drive-client-id" class="import-input" autocomplete="off" spellcheck="false" placeholder="….apps.googleusercontent.com">
+          <div class="drive-actions">
+            <button type="button" id="btn-drive-save-config" class="btn btn-compact">Guardar Client ID</button>
+          </div>
         </div>
       </div>
     </div>
@@ -70,19 +76,19 @@
       </div>
       <div class="toolbar-row toolbar-controls">
         <div class="control-group transpose-group" role="group" aria-label="Transposição">
-          <button type="button" id="btn-down-full" class="btn btn-compact" title="-1 tom">-1</button>
-          <button type="button" id="btn-down-half" class="btn btn-compact" title="-1/2 tom">-½</button>
-          <span id="transpose-indicator" class="transpose-indicator" aria-live="polite">0</span>
-          <button type="button" id="btn-reset" class="btn btn-compact" title="Tom original">0</button>
-          <button type="button" id="btn-up-half" class="btn btn-compact" title="+1/2 tom">+½</button>
-          <button type="button" id="btn-up-full" class="btn btn-compact" title="+1 tom">+1</button>
+          <button type="button" id="btn-down-full" class="btn btn-compact" title="Descer 1 tom" aria-label="Descer 1 tom">−1</button>
+          <button type="button" id="btn-down-half" class="btn btn-compact" title="Descer meio tom" aria-label="Descer meio tom">−½</button>
+          <span id="transpose-indicator" class="transpose-indicator" aria-live="polite">Tom 0</span>
+          <button type="button" id="btn-up-half" class="btn btn-compact" title="Subir meio tom" aria-label="Subir meio tom">+½</button>
+          <button type="button" id="btn-up-full" class="btn btn-compact" title="Subir 1 tom" aria-label="Subir 1 tom">+1</button>
+          <button type="button" id="btn-reset" class="btn btn-compact btn-transpose-reset" title="Voltar ao tom original" aria-label="Voltar ao tom original">Original</button>
         </div>
         <div class="control-group font-group" role="group" aria-label="Tamanho da letra">
-          <button type="button" id="btn-font-down" class="btn btn-compact" title="Diminuir letra">A−</button>
-          <button type="button" id="btn-font-up" class="btn btn-compact" title="Aumentar letra">A+</button>
+          <button type="button" id="btn-font-down" class="btn btn-compact" title="Diminuir letra" aria-label="Diminuir letra">A−</button>
+          <button type="button" id="btn-font-up" class="btn btn-compact" title="Aumentar letra" aria-label="Aumentar letra">A+</button>
         </div>
         <div class="control-group layout-group" role="group" aria-label="Disposição">
-          <button type="button" id="btn-columns" class="btn btn-compact" title="Alternar duas colunas" aria-pressed="false">2 col</button>
+          <button type="button" id="btn-columns" class="btn btn-compact" title="Alternar duas colunas" aria-label="Alternar duas colunas" aria-pressed="false">Colunas</button>
         </div>
       </div>
     </div>

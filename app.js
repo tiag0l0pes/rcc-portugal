@@ -347,6 +347,8 @@
     el.btnDriveMain = document.getElementById('btn-drive-main');
     el.btnDriveGear = document.getElementById('btn-drive-gear');
     el.driveSettings = document.getElementById('drive-settings');
+    el.btnDriveAdvanced = document.getElementById('btn-drive-advanced');
+    el.driveAdvanced = document.getElementById('drive-advanced');
     el.driveClientId = document.getElementById('drive-client-id');
     el.driveRedirectHint = document.getElementById('drive-redirect-hint');
     el.btnDriveSaveConfig = document.getElementById('btn-drive-save-config');
@@ -626,10 +628,16 @@
     if (el.driveRedirectHint) {
       var origin = api.getAppOrigin ? api.getAppOrigin() : window.location.origin;
       el.driveRedirectHint.textContent =
-        'No Google Cloud → Client OAuth Web: adiciona este origin em «Authorized JavaScript origins»: ' +
-        origin +
-        ' (não é preciso client_secret; o login usa GIS Token / popup).';
+        'Se o login falhar, no Google Cloud (cliente OAuth Web) adiciona este origin: ' + origin + '.';
     }
+  }
+
+  function setDriveAdvancedOpen(open) {
+    if (!el.driveAdvanced || !el.btnDriveAdvanced) {
+      return;
+    }
+    el.driveAdvanced.hidden = !open;
+    el.btnDriveAdvanced.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
   function setDriveSettingsOpen(open) {
@@ -638,6 +646,9 @@
     }
     el.driveSettings.hidden = !open;
     el.btnDriveGear.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (!open) {
+      setDriveAdvancedOpen(false);
+    }
   }
 
   function refreshDriveConnectionUi() {
@@ -678,7 +689,7 @@
     if (connected) {
       var email = api.getStoredEmail();
       var folderLabel = folderName || folderId || '';
-      var when = state.driveSyncAt ? (' · sync ' + formatDateTime(state.driveSyncAt)) : '';
+      var when = state.driveSyncAt ? (' · sincronizado ' + formatDateTime(state.driveSyncAt)) : '';
       setDriveStatus(
         'Ligado' + (email ? (': ' + email) : '') +
         (folderLabel ? (' · pasta «' + folderLabel + '»') : ' · sem pasta') +
@@ -686,7 +697,7 @@
         false
       );
     } else {
-      setDriveStatus('Carrega «Ligar Drive» (popup Google) e escolhe a pasta das cifras.', false);
+      setDriveStatus('Toca «Ligar Drive», inicia sessão Google e escolhe a pasta das cifras.', false);
     }
   }
 
@@ -1368,9 +1379,12 @@
 
   function formatTransposeLabel(n) {
     if (n === 0) {
-      return '0';
+      return 'Tom 0';
     }
-    return (n > 0 ? '+' : '') + String(n);
+    if (n > 0) {
+      return 'Tom +' + String(n);
+    }
+    return 'Tom −' + String(Math.abs(n));
   }
 
   function updateTransposeIndicator() {
@@ -2266,6 +2280,12 @@
     }
     if (el.btnDriveMain) {
       el.btnDriveMain.addEventListener('click', connectDriveAndPickFolder);
+    }
+    if (el.btnDriveAdvanced) {
+      el.btnDriveAdvanced.addEventListener('click', function () {
+        var open = el.driveAdvanced && el.driveAdvanced.hidden;
+        setDriveAdvancedOpen(!!open);
+      });
     }
     if (el.btnDriveGear) {
       el.btnDriveGear.addEventListener('click', function () {

@@ -369,12 +369,44 @@ body[data-mode="import"] .app-header {
 
 .transpose-indicator {
   display: inline-block;
-  min-width: 36px;
-  padding: 6px 4px;
+  min-width: 4.5em;
+  padding: 7px 6px;
   text-align: center;
   font-weight: 700;
-  font-size: 0.95rem;
+  font-size: 0.88rem;
   font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+.btn-transpose-reset {
+  min-width: auto;
+  padding-left: 10px;
+  padding-right: 10px;
+  font-size: 0.8rem;
+}
+
+.drive-advanced {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.drive-advanced[hidden] {
+  display: none !important;
+}
+
+.btn-drive-advanced {
+  margin-top: 4px;
+}
+
+.btn-drive-advanced[aria-expanded="true"] {
+  border-color: var(--accent);
   color: var(--accent);
 }
 
