@@ -1734,7 +1734,9 @@
         return syncDriveFolder().then(function () {
           updateSyncStatus();
         }).catch(function (driveErr) {
-          setSyncStatus('O Drive não foi atualizado. Vê os detalhes em Fontes.', 'error');
+          setSyncStatus(state.repoStorageFailed
+            ? 'Nem o catálogo nem o Drive foram atualizados offline. Vê os detalhes em Fontes.'
+            : 'O Drive não foi atualizado. Vê os detalhes em Fontes.', 'error');
           console.warn('Drive sync failed:', driveErr);
         });
       })
