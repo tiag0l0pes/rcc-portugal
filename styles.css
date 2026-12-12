@@ -421,7 +421,7 @@ body[data-mode="import"] .app-header {
 
 .transpose-indicator {
   display: inline-block;
-  min-width: 4.75em;
+  min-width: 3.75em;
   min-height: 44px;
   padding: 10px 8px;
   text-align: center;

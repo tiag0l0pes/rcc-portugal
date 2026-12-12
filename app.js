@@ -486,7 +486,7 @@
     var driveCount = state.driveCifras.length;
     var localCount = state.localCifras.length;
     var parts = [];
-    parts.push(repoCount + ' do repo');
+    parts.push(repoCount + ' do catálogo');
     if (driveCount > 0) {
       parts.push(driveCount + ' do Drive');
     }
@@ -1405,16 +1405,30 @@
 
   function formatTransposeLabel(n) {
     if (n === 0) {
-      return 'Tom 0';
+      return '0 st';
     }
     if (n > 0) {
-      return 'Tom +' + String(n);
+      return '+' + String(n) + ' st';
     }
-    return 'Tom −' + String(Math.abs(n));
+    return '−' + String(Math.abs(n)) + ' st';
+  }
+
+  function formatTransposeAriaLabel(n) {
+    var abs = Math.abs(n);
+    var unit = abs === 1 ? 'semitom' : 'semitons';
+    if (n === 0) {
+      return 'Deslocamento 0 semitons';
+    }
+    if (n > 0) {
+      return 'Deslocamento +' + String(n) + ' ' + unit;
+    }
+    return 'Deslocamento −' + String(abs) + ' ' + unit;
   }
 
   function updateTransposeIndicator() {
     el.transposeIndicator.textContent = formatTransposeLabel(state.transpose);
+    el.transposeIndicator.setAttribute('aria-label', formatTransposeAriaLabel(state.transpose));
+    el.transposeIndicator.setAttribute('title', formatTransposeAriaLabel(state.transpose));
   }
 
   function renderSongBody() {
