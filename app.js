@@ -2073,6 +2073,7 @@
       return;
     }
     showList();
+    el.btnImport.focus();
   }
 
   function openEditCifra(id) {

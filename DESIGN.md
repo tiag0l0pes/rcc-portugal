@@ -178,6 +178,7 @@ Cantos de 10 px nos botões e campos de edição, de 12 px na pesquisa, cartões
 ## Components
 
 - **Botões e navegação:** preenchimento verde para ações como Sincronizar Offline ou Guardar localmente; botões neutros para ações de apoio. Voltar usa um botão quadrado com seta e nome acessível. O foco tem contorno visível.
+- **Cabeçalho do catálogo:** dois botões só com ícones, com nomes acessíveis: `+` para extrair uma cifra de uma imagem, imediatamente à esquerda do botão Fontes.
 - **Pesquisa e filtros:** lupa embutida, rótulo acessível e filtros com contagens dos resultados. A seleção tem fundo verde e estado `aria-pressed`.
 - **Cartão de cifra:** título editorial, artista quando disponível e seta. Mostra o tom só se estiver declarado; nos restantes casos, mostra o ícone de nota. Drive e Locais distinguem-se pelo selo de origem.
 - **Leitor:** folha sem quebra de linha, a uma ou duas colunas. O indicador de transposição muda para âmbar quando o deslocamento não é zero; o valor em semitons continua explícito.
