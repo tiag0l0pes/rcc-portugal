@@ -25,11 +25,11 @@ Aplicação web estática (PWA) alojada em GitHub Pages para consultar cifras de
 - **Formato dos ficheiros:** Ficheiros `.txt` dentro da pasta `./cifras/`.
   - Primeira linha opcional de metadados ou nome do ficheiro no formato `Artista - Titulo.txt`.
   - Acordes posicionados na linha imediatamente acima da letra correspondente.
-- **Alinhamento:** Renderizar o corpo da cifra com fonte monoespaçada (`font-family: 'Courier New', Courier, monospace`) e `white-space: pre` (com scroll horizontal suave se necessário) para nunca desalinhar os acordes da letra.
+- **Alinhamento:** Renderizar a cifra com `Spline Sans Mono` local, seguida de `'Courier New', Courier, monospace` como fallback, e `white-space: pre` (com scroll horizontal se necessário) para nunca desalinhar os acordes da letra. Ver `DESIGN.md`.
 - **Motor de transposição:**
   - Suportar notação internacional (`C, D, E, F, G, A, B`) e portuguesa (`Do/Dó, Re/Ré, Mi, Fa/Fá, Sol, La/Lá, Si`), sustenidos (`#`) e bemóis (`b`), acordes menores (`m`, ex.: `Mim`, `Sim`), sétimas (`7`, `maj7`, `m7`), suspensos/aumentados/diminutos (`sus2`, `sus4`, `dim`, `aug`, `add9`, `6`, `9`, etc.), baixos invertidos (ex.: `C/G`, `Re/La`, `Bb/D`) e acordes entre parênteses (ex.: `(Sim) (Mim)La7`). A transposição preserva o idioma da raiz original (PT continua PT, EN continua EN).
   - Identificar apenas linhas que sejam efetivamente linhas de acordes (evitar alterar palavras da letra como "A", "E", "Do", "Sol" no meio do texto).
-  - Controlos na barra fixa superior: `-1 Tom` / `-1/2 Tom`, indicador de deslocamento atual (`0`, `+2`, `-3`), botão `Original (0)` e `+1/2 Tom` / `+1 Tom`, além de ajuste rápido de tamanho de letra (`A-` / `A+`) para leitura à distância enquanto se toca.
+  - Controlos de transposição ao alcance: `−1` / `−½`, indicador de deslocamento em semitons, botão `Original` e `+½` / `+1`. A barra fica fixa em baixo no telemóvel e junta-se aos controlos de leitura (`A−` / `A+` e `Colunas`) no cabeçalho do iPad.
 
 ## Automação GitHub Actions
 - Workflow em `.github/workflows/deploy.yml` acionado em `push` para `main` (especialmente alterações em `cifras/**` ou ficheiros da app).
