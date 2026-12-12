@@ -2,7 +2,7 @@
    Cache-first para app shell; network-first com fallback para cifras.json
    Vendor Tesseract: cache-first on-demand (não no install, ficheiros grandes)
 */
-var CACHE_VERSION = 'cifras-v12';
+var CACHE_VERSION = 'cifras-v13';
 var SHELL_CACHE = CACHE_VERSION + '-shell';
 var DATA_CACHE = CACHE_VERSION + '-data';
 var VENDOR_CACHE = CACHE_VERSION + '-vendor';

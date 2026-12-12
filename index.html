@@ -16,13 +16,11 @@
 </head>
 <body data-mode="list">
   <header id="app-header" class="app-header">
+    <div class="app-header-inner">
     <div class="header-row header-main header-list-chrome">
       <h1 id="app-title" class="app-title">Cifras</h1>
       <div class="header-actions">
-        <button type="button" id="btn-theme" class="btn btn-icon-text" title="Alternar tema claro/escuro" aria-label="Alternar tema claro/escuro">
-          <span class="btn-glyph" aria-hidden="true">◐</span>
-          <span class="btn-text">Tema</span>
-        </button>
+        <button type="button" id="btn-theme" class="btn btn-icon-text" title="Mudar para tema claro" aria-label="Mudar para tema claro">Tema</button>
         <button type="button" id="btn-sources" class="btn btn-sources" aria-expanded="false" aria-controls="sources-panel">Fontes</button>
       </div>
     </div>
@@ -107,6 +105,7 @@
         <span class="song-title-bar">Extrair de imagem</span>
       </div>
     </div>
+    </div>
   </header>
 
   <main id="app-main" class="app-main">
@@ -158,7 +157,7 @@
         </div>
 
         <div id="import-preview-wrap" class="import-preview-wrap" hidden>
-          <img id="import-preview" class="import-preview" alt="Pré-visualização da imagem">
+          <img id="import-preview" class="import-preview" alt="Pré-visualização da imagem" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
         </div>
 
         <p id="import-status" class="import-status" aria-live="polite"></p>

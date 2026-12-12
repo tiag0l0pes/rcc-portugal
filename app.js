@@ -390,13 +390,18 @@
   }
 
   function updateSongLayoutClass() {
-    if (!el.appMain) {
-      return;
+    var twoCol = state.view === 'song' && state.twoColumns;
+    if (el.appMain) {
+      if (twoCol) {
+        el.appMain.classList.add('is-song-two-columns');
+      } else {
+        el.appMain.classList.remove('is-song-two-columns');
+      }
     }
-    if (state.view === 'song' && state.twoColumns) {
-      el.appMain.classList.add('is-song-two-columns');
+    if (twoCol) {
+      document.body.classList.add('is-song-two-columns');
     } else {
-      el.appMain.classList.remove('is-song-two-columns');
+      document.body.classList.remove('is-song-two-columns');
     }
   }
 
@@ -427,6 +432,17 @@
   }
 
   /* —— Tema —— */
+  function updateThemeButtonLabel() {
+    if (!el.btnTheme) {
+      return;
+    }
+    var nextIsLight = state.theme === 'dark';
+    var label = nextIsLight ? 'Tema claro' : 'Tema escuro';
+    el.btnTheme.textContent = label;
+    el.btnTheme.setAttribute('title', 'Mudar para ' + (nextIsLight ? 'tema claro' : 'tema escuro'));
+    el.btnTheme.setAttribute('aria-label', 'Mudar para ' + (nextIsLight ? 'tema claro' : 'tema escuro'));
+  }
+
   function applyTheme(theme) {
     state.theme = theme === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', state.theme);
@@ -435,6 +451,7 @@
       meta.setAttribute('content', state.theme === 'dark' ? '#1a1a1a' : '#f5f5f0');
     }
     storageSet(STORAGE_THEME, state.theme);
+    updateThemeButtonLabel();
   }
 
   function toggleTheme() {
@@ -1847,7 +1864,8 @@
       el.importFile.value = '';
     }
     if (el.importPreview) {
-      el.importPreview.removeAttribute('src');
+      el.importPreview.src =
+        'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
     }
     if (el.importPreviewWrap) {
       el.importPreviewWrap.hidden = true;
