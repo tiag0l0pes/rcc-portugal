@@ -201,7 +201,7 @@ body {
   align-items: center;
 }
 
-.header-actions > * + * {
+.header-actions > .btn + .btn {
   margin-left: 8px;
 }
 
