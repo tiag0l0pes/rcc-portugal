@@ -1081,6 +1081,10 @@ body[data-mode="import"] .header-list-chrome {
   background: var(--bg-list-hover);
 }
 
+.import-manual-option {
+  border-style: solid;
+}
+
 .import-intro {
   margin-right: 12px;
 }
