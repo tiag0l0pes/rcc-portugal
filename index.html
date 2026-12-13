@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.json?v=23">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png?v=23">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=23">
-  <link rel="stylesheet" href="./styles.css?v=21">
+  <link rel="stylesheet" href="./styles.css?v=24">
 </head>
 <body data-mode="list">
   <header id="app-header" class="app-header">
@@ -20,7 +20,7 @@
     <div class="header-row header-main header-list-chrome">
       <h1 id="app-title" class="app-title" tabindex="-1">Cifra Pocket</h1>
       <div class="header-actions">
-        <button type="button" id="btn-import" class="btn btn-icon" title="Extrair cifra de uma imagem" aria-label="Extrair cifra de uma imagem">
+        <button type="button" id="btn-import" class="btn btn-icon" title="Adicionar cifra" aria-label="Adicionar cifra">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>
         </button>
         <button type="button" id="btn-sources" class="btn btn-icon btn-sources" title="Fontes" aria-label="Fontes" aria-expanded="false" aria-controls="sources-panel">
@@ -147,11 +147,11 @@
         <button type="button" id="btn-import-back" class="btn btn-icon btn-back" title="Voltar" aria-label="Voltar">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 5-7 7 7 7m-7-7h16"/></svg>
         </button>
-        <h1 id="import-toolbar-title" class="song-title-bar" tabindex="-1">Extrair de imagem</h1>
+        <h1 id="import-toolbar-title" class="song-title-bar" tabindex="-1">Adicionar cifra</h1>
       </div>
       <div id="import-save-actions" class="import-save-actions" hidden>
         <button type="button" id="btn-import-copy" class="btn">Copiar .txt</button>
-        <button type="button" id="btn-import-save" class="btn btn-sync">Guardar localmente</button>
+        <button type="submit" form="import-form" id="btn-import-save" class="btn btn-sync">Guardar localmente</button>
       </div>
     </div>
     </div>
@@ -190,14 +190,22 @@
     </section>
 
     <section id="view-import" class="view view-import" hidden>
-      <div class="import-panel">
+      <form id="import-form" class="import-panel" aria-labelledby="import-toolbar-title" novalidate>
         <div id="import-pick-row" class="import-pick-row">
           <div class="import-intro">
-            <h2>Escolhe uma imagem</h2>
+            <h2>Extrair de imagem</h2>
             <p>O texto é extraído neste dispositivo. Podes corrigi-lo antes de guardar.</p>
           </div>
           <button type="button" id="btn-pick-image" class="btn btn-sync">Escolher / fotografar</button>
           <input type="file" id="import-file" class="import-file-input" accept="image/*" capture="environment" hidden>
+        </div>
+
+        <div id="import-manual-option" class="import-pick-row import-manual-option">
+          <div class="import-intro">
+            <h2>Criar uma cifra</h2>
+            <p>Escreve ou cola os acordes e a letra, mesmo sem ligação.</p>
+          </div>
+          <button type="button" id="btn-create-cifra" class="btn">Criar manualmente</button>
         </div>
 
         <div id="import-preview-wrap" class="import-preview-wrap" hidden>
@@ -207,6 +215,7 @@
         <p id="import-status" class="import-status" aria-live="polite"></p>
 
         <div id="import-fields" class="import-fields" hidden>
+          <p id="import-manual-hint" class="import-status" hidden>Preenche todos os campos. Coloca os acordes na linha acima da letra.</p>
           <div class="import-metadata">
             <div>
               <label class="import-field-label" for="import-artist">Artista</label>
@@ -214,18 +223,18 @@
             </div>
             <div>
               <label class="import-field-label" for="import-title">Título</label>
-              <input type="text" id="import-title" class="import-input" autocomplete="off">
+              <input type="text" id="import-title" class="import-input" autocomplete="off" required>
             </div>
           </div>
 
           <label class="import-field-label" for="import-content">Cifra</label>
-          <textarea id="import-content" class="import-content" rows="16" spellcheck="false" placeholder="Revê os acordes e o alinhamento da letra…"></textarea>
+          <textarea id="import-content" class="import-content" rows="16" spellcheck="false" placeholder="Revê os acordes e o alinhamento da letra…" required></textarea>
         </div>
 
         <div class="import-actions">
           <button type="button" id="btn-import-cancel" class="btn">Cancelar</button>
         </div>
-      </div>
+      </form>
     </section>
   </main>
 
@@ -233,6 +242,6 @@
   <script src="./drive.js"></script>
   <!-- GIS pré-carregado para o popup de Ligar Drive não ser bloqueado no Chrome -->
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="./app.js?v=21"></script>
+  <script src="./app.js?v=24"></script>
 </body>
 </html>

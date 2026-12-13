@@ -16,7 +16,7 @@ Secondary: the same people may sync or edit repertoire from a phone or another t
 - **Shape:** Phone + tablet; **compatibility floor remains Safari iOS 12.5.x** (iPad mini 3 class).
 - **Stack:** Vanilla HTML/CSS/JS (ES2017), no bundler; relative paths for GitHub Pages.
 - **Install:** PWA / “Add to Home Screen”; dual persistence (service worker + `localStorage`) because iOS may evict SW caches.
-- **Sources:** GitHub repo catalog (`cifras.json`), local OCR imports, optional Google Drive folder.
+- **Sources:** GitHub repo catalog (`cifras.json`), local cifras (created manually or imported via OCR), optional Google Drive folder.
 
 ## Brand & tone
 **Quiet stage utility.** Dark, calm, minimal chrome while playing. Setup (sync, Drive, OCR) stays secondary to find → open → read. No marketing voice; musician Portuguese over developer jargon.
@@ -24,7 +24,7 @@ Secondary: the same people may sync or edit repertoire from a phone or another t
 ## Primary flows
 1. **Play:** Find a song → open → transpose / font / columns → read chords aligned to lyrics.
 2. **Stay offline:** Sync repo (and Drive when linked) so the library works without network.
-3. **Capture / edit:** OCR from a photo or edit a local/Drive cifra, then keep playing from the same library.
+3. **Add / edit:** Create a cifra manually or extract it from a photo, save it locally, and keep playing from the same library. Local and Drive cifras can be edited.
 
 ## Success looks like
 - First viewport of the list is search + catalog, not an ops console.

@@ -286,6 +286,7 @@
     ocrBusy: false,
     driveBusy: false,
     folderPickerStack: [],
+    importMode: 'add',
     editingId: null
   };
 
@@ -349,7 +350,11 @@
     el.songBodyCol2 = document.getElementById('song-body-col2');
     el.btnImportBack = document.getElementById('btn-import-back');
     el.importToolbarTitle = document.getElementById('import-toolbar-title');
+    el.importForm = document.getElementById('import-form');
     el.importPickRow = document.getElementById('import-pick-row');
+    el.importManualOption = document.getElementById('import-manual-option');
+    el.btnCreateCifra = document.getElementById('btn-create-cifra');
+    el.importManualHint = document.getElementById('import-manual-hint');
     el.btnPickImage = document.getElementById('btn-pick-image');
     el.importFile = document.getElementById('import-file');
     el.importPreviewWrap = document.getElementById('import-preview-wrap');
@@ -1999,7 +2004,7 @@
     });
   }
 
-  /* —— Import / OCR —— */
+  /* —— Criação, OCR e edição —— */
   function setImportStatus(msg, isError) {
     if (!el.importStatus) {
       return;
@@ -2012,18 +2017,35 @@
     }
   }
 
-  function updateImportFieldsVisibility(allowManualEntry) {
-    if (!el.importFields) {
-      return;
+  function showImportFieldError(field, message) {
+    setImportStatus(message, true);
+    field.setAttribute('aria-invalid', 'true');
+    field.setAttribute('aria-describedby', 'import-status');
+    field.focus();
+  }
+
+  function clearImportFieldError() {
+    var field = el.importFields.querySelector('[aria-invalid="true"]');
+    if (field) {
+      field.removeAttribute('aria-invalid');
+      field.removeAttribute('aria-describedby');
+      setImportStatus('');
     }
-    var editing = !!state.editingId;
-    var hasContent = !!(el.importContent && String(el.importContent.value || '').replace(/^\s+|\s+$/g, '') !== '');
-    el.importFields.hidden = !(editing || hasContent || allowManualEntry);
-    el.importSaveActions.hidden = el.importFields.hidden;
+  }
+
+  function updateImportFieldsVisibility(showOcrEditor) {
+    var adding = state.importMode === 'add';
+    var showFields = !adding || showOcrEditor;
+    el.importFields.hidden = !showFields;
+    el.importSaveActions.hidden = !showFields;
+    el.importManualOption.hidden = !adding || showFields || state.ocrBusy;
   }
 
   function resetImportForm() {
     importSession += 1;
+    state.ocrBusy = false;
+    el.btnPickImage.disabled = false;
+    el.btnImportSave.disabled = false;
     if (el.importFile) {
       el.importFile.value = '';
     }
@@ -2043,28 +2065,30 @@
     if (el.importContent) {
       el.importContent.value = '';
     }
+    clearImportFieldError();
     setImportStatus('');
-    updateImportFieldsVisibility();
   }
 
-  function setImportUiMode(isEdit) {
-    if (el.importToolbarTitle) {
-      el.importToolbarTitle.textContent = isEdit ? 'Editar cifra' : 'Extrair de imagem';
-    }
-    if (el.importPickRow) {
-      el.importPickRow.hidden = !!isEdit;
-    }
-    if (el.importPreviewWrap && isEdit) {
-      el.importPreviewWrap.hidden = true;
-    }
-    if (el.btnImportSave) {
-      el.btnImportSave.textContent = isEdit ? 'Guardar alterações' : 'Guardar localmente';
-    }
+  function setImportUiMode(mode) {
+    state.importMode = mode;
+    var editing = mode === 'edit';
+    var manual = mode === 'manual';
+    el.importToolbarTitle.textContent = editing ? 'Editar cifra' : manual ? 'Criar cifra' : 'Adicionar cifra';
+    el.importPickRow.hidden = mode !== 'add';
+    el.importManualHint.hidden = !manual;
+    el.importArtist.required = manual;
+    el.importContent.placeholder = manual ? 'Escreve ou cola os acordes e a letra…' : 'Revê os acordes e o alinhamento da letra…';
+    el.btnImportSave.textContent = editing ? 'Guardar alterações' : 'Guardar localmente';
     updateImportFieldsVisibility();
   }
 
   function leaveImportOrEdit() {
     var editId = state.editingId;
+    if (state.importMode === 'manual') {
+      showImportView('add');
+      el.btnCreateCifra.focus();
+      return;
+    }
     importSession += 1;
     state.editingId = null;
     terminateOcrWorker();
@@ -2076,75 +2100,50 @@
     el.btnImport.focus();
   }
 
+  function showImportView(mode, cifra) {
+    state.view = 'import';
+    state.editingId = cifra ? cifra.id : null;
+    state.currentId = state.editingId;
+    setAppMode('import');
+
+    el.listToolbar.hidden = true;
+    el.songToolbar.hidden = true;
+    el.importToolbar.hidden = false;
+    el.viewList.hidden = true;
+    el.viewSong.hidden = true;
+    el.viewImport.hidden = false;
+    updateSongLayoutClass();
+    resetImportForm();
+    setImportUiMode(mode);
+    window.scrollTo(0, 0);
+  }
+
   function openEditCifra(id) {
     var cifra = findCifraById(id || state.currentId);
     if (!cifra || !(isLocalCifra(cifra) || isDriveCifra(cifra))) {
       return;
     }
-    state.view = 'import';
-    state.editingId = cifra.id;
-    state.currentId = cifra.id;
-    setAppMode('import');
-
-    el.listToolbar.hidden = true;
-    el.songToolbar.hidden = true;
-    if (el.importToolbar) {
-      el.importToolbar.hidden = false;
-    }
-    el.viewList.hidden = true;
-    el.viewSong.hidden = true;
-    if (el.viewImport) {
-      el.viewImport.hidden = false;
-    }
-    updateSongLayoutClass();
-    resetImportForm();
-    setImportUiMode(true);
-    if (el.importArtist) {
-      el.importArtist.value = cifra.artist || '';
-    }
-    if (el.importTitle) {
-      el.importTitle.value = cifra.title || '';
-    }
-    if (el.importContent) {
-      el.importContent.value = cifra.content || '';
-    }
-    updateImportFieldsVisibility();
+    showImportView('edit', cifra);
+    el.importArtist.value = cifra.artist || '';
+    el.importTitle.value = cifra.title || '';
+    el.importContent.value = cifra.content || '';
     setImportStatus(
       isDriveCifra(cifra)
         ? 'A editar cifra do Drive. Guarda para actualizar a cache local' +
           (driveApi() && driveApi().isConnected() ? ' e o ficheiro no Drive.' : '.')
         : 'A editar cifra local.'
     );
-    window.scrollTo(0, 0);
-    if (el.importContent) {
-      el.importContent.focus();
-    }
+    el.importContent.focus();
   }
 
   function openImportView() {
-    state.view = 'import';
-    state.editingId = null;
-    state.currentId = null;
-    setAppMode('import');
-    el.listToolbar.hidden = true;
-    el.songToolbar.hidden = true;
-    if (el.importToolbar) {
-      el.importToolbar.hidden = false;
-    }
-    el.viewList.hidden = true;
-    el.viewSong.hidden = true;
-    if (el.viewImport) {
-      el.viewImport.hidden = false;
-    }
-    updateSongLayoutClass();
-    resetImportForm();
-    setImportUiMode(false);
-    /* Pré-carregar Tesseract em background */
-    loadTesseractScript().catch(function () {
-      /* Mensagem só quando o utilizador tentar OCR */
-    });
+    showImportView('add');
     el.importToolbarTitle.focus();
-    window.scrollTo(0, 0);
+  }
+
+  function openManualCreateView() {
+    showImportView('manual');
+    el.importArtist.focus();
   }
 
   function appBaseUrl() {
@@ -2303,17 +2302,19 @@
   }
 
   function runOcrOnFile(file) {
-    if (state.ocrBusy) {
+    if (state.importMode !== 'add' || state.ocrBusy) {
       return;
     }
     state.ocrBusy = true;
     var session = importSession;
+    el.importManualOption.hidden = true;
     if (el.btnPickImage) {
       el.btnPickImage.disabled = true;
     }
     if (el.btnImportSave) {
       el.btnImportSave.disabled = true;
     }
+    clearImportFieldError();
     setImportStatus('A preparar imagem…');
 
     preprocessImageFile(file)
@@ -2327,6 +2328,9 @@
         }
         setImportStatus('A carregar motor OCR…');
         return loadTesseractScript().then(function (Tesseract) {
+          if (session !== importSession) {
+            return null;
+          }
           return terminateOcrWorker().then(function () {
             if (session !== importSession) {
               return null;
@@ -2364,7 +2368,7 @@
               })
               .then(function (result) {
                 if (session !== importSession) {
-                  return terminateOcrWorker();
+                  return null;
                 }
                 var text = normalizeOcrText(result && result.data ? result.data.text : '');
                 el.importContent.value = text;
@@ -2385,18 +2389,22 @@
         });
       })
       .catch(function (err) {
-        if (session === importSession) {
-          console.warn('OCR failed:', err);
-          setImportStatus(
-            (err && err.message ? err.message : 'Falha no OCR') +
-            '. Podes colar ou escrever a cifra manualmente.',
-            true
-          );
-          updateImportFieldsVisibility(true);
+        if (session !== importSession) {
+          return null;
         }
+        console.warn('OCR failed:', err);
+        setImportStatus(
+          (err && err.message ? err.message : 'Falha no OCR') +
+          '. Podes colar ou escrever a cifra manualmente.',
+          true
+        );
+        updateImportFieldsVisibility(true);
         return terminateOcrWorker();
       })
       .then(function () {
+        if (session !== importSession) {
+          return;
+        }
         state.ocrBusy = false;
         if (el.btnPickImage) {
           el.btnPickImage.disabled = false;
@@ -2549,14 +2557,17 @@
     var artist = el.importArtist.value.replace(/^\s+|\s+$/g, '');
     var title = el.importTitle.value.replace(/^\s+|\s+$/g, '');
     var content = el.importContent.value.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    clearImportFieldError();
+    if (state.importMode === 'manual' && !artist) {
+      showImportFieldError(el.importArtist, 'Indica um artista antes de guardar.');
+      return;
+    }
     if (!title) {
-      setImportStatus('Indica um título antes de guardar.', true);
-      el.importTitle.focus();
+      showImportFieldError(el.importTitle, 'Indica um título antes de guardar.');
       return;
     }
     if (!content.replace(/^\s+|\s+$/g, '')) {
-      setImportStatus('O corpo da cifra está vazio.', true);
-      el.importContent.focus();
+      showImportFieldError(el.importContent, 'O corpo da cifra está vazio.');
       return;
     }
 
@@ -2687,6 +2698,7 @@
     if (el.btnImport) {
       el.btnImport.addEventListener('click', openImportView);
     }
+    el.btnCreateCifra.addEventListener('click', openManualCreateView);
     if (el.btnImportBack) {
       el.btnImportBack.addEventListener('click', leaveImportOrEdit);
     }
@@ -2719,9 +2731,17 @@
         runOcrOnFile(files[0]);
       });
     }
-    if (el.btnImportSave) {
-      el.btnImportSave.addEventListener('click', saveImportedCifra);
-    }
+    el.importForm.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      if (!el.importSaveActions.hidden && !el.btnImportSave.disabled) {
+        saveImportedCifra();
+      }
+    });
+    el.importFields.addEventListener('input', function (ev) {
+      if (ev.target.getAttribute('aria-invalid') === 'true') {
+        clearImportFieldError();
+      }
+    });
     if (el.btnImportCopy) {
       el.btnImportCopy.addEventListener('click', copyImportAsTxt);
     }
