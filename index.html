@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.json?v=23">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png?v=23">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=23">
-  <link rel="stylesheet" href="./styles.css?v=26">
+  <link rel="stylesheet" href="./styles.css?v=27">
 </head>
 <body data-mode="list">
   <header id="app-header" class="app-header">
@@ -259,10 +259,17 @@
         <button type="button" id="btn-tag-close" class="btn btn-icon" title="Fechar" aria-label="Fechar">×</button>
       </div>
       <label class="import-field-label" for="tag-input">Tags</label>
-      <p id="tag-hint" class="tag-modal-hint">Separa as tags por vírgulas.</p>
-      <input type="text" id="tag-input" class="import-input" aria-describedby="tag-hint tag-empty-hint" autocomplete="off" placeholder="Ex.: Ensaio, Liturgia">
-      <ul id="tag-preview" class="song-tags tag-preview" aria-hidden="true" hidden></ul>
+      <p id="tag-hint" class="tag-modal-hint">Adiciona uma tag com Enter ou cola várias separadas por vírgulas.</p>
+      <div class="tag-entry">
+        <input type="text" id="tag-input" class="import-input" aria-describedby="tag-hint" autocomplete="off" placeholder="Ex.: Ensaio">
+        <button type="button" class="btn" id="btn-add-tag" aria-label="Adicionar tag">Adicionar</button>
+      </div>
+      <ul id="tag-preview" class="tag-chip-list" aria-label="Tags da cifra" hidden></ul>
       <p id="tag-empty-hint" class="tag-modal-hint" aria-live="polite"></p>
+      <div id="tag-suggestions-wrap" class="tag-suggestions" hidden>
+        <p id="tag-suggestions-title" class="tag-modal-hint">Tags já usadas</p>
+        <ul id="tag-suggestions" class="tag-chip-list" aria-labelledby="tag-suggestions-title"></ul>
+      </div>
       <p id="tag-form-status" class="drive-status is-error" role="alert"></p>
       <div class="tag-modal-actions">
         <button type="button" id="btn-tag-cancel" class="btn">Cancelar</button>
@@ -276,6 +283,6 @@
   <script src="./tags.js?v=25"></script>
   <!-- GIS pré-carregado para o popup de Ligar Drive não ser bloqueado no Chrome -->
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="./app.js?v=26"></script>
+  <script src="./app.js?v=27"></script>
 </body>
 </html>

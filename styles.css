@@ -1010,17 +1010,65 @@ body[data-mode="import"] .header-list-chrome {
   margin-bottom: 0;
 }
 
-.tag-modal .import-input {
+.tag-entry {
+  display: flex;
+  align-items: flex-start;
   margin-bottom: 8px;
 }
 
-.tag-preview {
-  margin: 0;
+.tag-entry .import-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0 8px 0 0;
 }
 
-.tag-preview .song-tag {
-  background: var(--accent-soft);
+.tag-entry .btn {
+  flex: 0 0 auto;
+}
+
+.tag-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag-chip-list li {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 6px 6px 0;
+}
+
+.tag-chip-list .btn {
+  max-width: 100%;
+  border-radius: 22px;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+
+.tag-remove {
+  display: inline-flex;
+  align-items: center;
+  text-align: left;
   color: var(--accent);
+  background-color: var(--accent-soft);
+}
+
+.tag-chip-label {
+  min-width: 0;
+}
+
+.tag-chip-mark {
+  flex: 0 0 auto;
+  margin-left: 8px;
+  font-size: 1.1em;
+}
+
+.tag-suggestions {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
 }
 
 .tag-modal-actions {

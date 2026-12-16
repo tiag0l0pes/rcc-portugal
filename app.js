@@ -286,6 +286,7 @@
     searchQuery: '',
     sourceFilter: 'all',
     tagFilter: '',
+    tagFilterLabel: '',
     transposeMap: {},
     ocrBusy: false,
     driveBusy: false,
@@ -329,7 +330,10 @@
     el.tagForm = document.getElementById('tag-form');
     el.tagSongTitle = document.getElementById('tag-song-title');
     el.tagInput = document.getElementById('tag-input');
+    el.btnAddTag = document.getElementById('btn-add-tag');
     el.tagPreview = document.getElementById('tag-preview');
+    el.tagSuggestions = document.getElementById('tag-suggestions');
+    el.tagSuggestionsWrap = document.getElementById('tag-suggestions-wrap');
     el.tagEmptyHint = document.getElementById('tag-empty-hint');
     el.tagFormStatus = document.getElementById('tag-form-status');
     el.btnTagClose = document.getElementById('btn-tag-close');
@@ -1075,17 +1079,102 @@
   }
 
   function readTagInput() {
-    return tags.tidy(el.tagInput.value.split(','));
+    return tags.tidy(el.tagInput.value.split(/[,\r\n]/));
   }
 
-  function updateTagPreview() {
-    var labels = readTagInput();
-    renderTagChips(el.tagPreview, labels);
-    var hint = !labels.length && tagDraft && tagDraft.before.length
-      ? 'Ao guardar, esta cifra fica sem tags.'
-      : '';
+  function libraryTagLabels() {
+    var labels = Object.create(null);
+    state.cifras.forEach(function (cifra) {
+      tagsFor(cifra).forEach(function (tag) {
+        labels[tags.tagKey(tag)] = tag;
+      });
+    });
+    return labels;
+  }
+
+  function appendTagButton(list, tag, removing, action) {
+    var item = document.createElement('li');
+    var button = document.createElement('button');
+    var label = document.createElement('span');
+    button.type = 'button';
+    button.className = removing ? 'btn tag-remove' : 'btn';
+    button.setAttribute('aria-label', (removing ? 'Remover tag: ' : 'Adicionar tag: ') + tag);
+    label.className = 'tag-chip-label';
+    label.textContent = removing ? tag : '+ ' + tag;
+    button.appendChild(label);
+    if (removing) {
+      var mark = document.createElement('span');
+      mark.className = 'tag-chip-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      mark.textContent = '×';
+      button.appendChild(mark);
+    }
+    button.addEventListener('click', action);
+    item.appendChild(button);
+    list.appendChild(item);
+  }
+
+  function updateTagEntry() {
+    if (!tagDraft) {
+      return;
+    }
+    var entry = readTagInput();
+    el.btnAddTag.disabled = !entry.length;
+    var hint = !entry.length && !tagDraft.labels.length && tagDraft.before.length
+      ? 'Ao guardar, esta cifra fica sem tags.' : '';
     if (hint !== el.tagEmptyHint.textContent) {
       el.tagEmptyHint.textContent = hint;
+    }
+    var selected = Object.create(null);
+    tagDraft.labels.forEach(function (tag) { selected[tags.tagKey(tag)] = true; });
+    var query = normalizeSearch(el.tagInput.value);
+    var suggestions = tagDraft.known.filter(function (tag) {
+      return !selected[tags.tagKey(tag)] && normalizeSearch(tag).indexOf(query) !== -1;
+    }).slice(0, 5);
+    el.tagSuggestions.textContent = '';
+    suggestions.forEach(function (tag) {
+      appendTagButton(el.tagSuggestions, tag, false, function () {
+        addDraftTags([tag]);
+        el.tagInput.focus();
+      });
+    });
+    el.tagSuggestionsWrap.hidden = !suggestions.length;
+  }
+
+  function renderTagDraft() {
+    el.tagPreview.textContent = '';
+    tagDraft.labels.forEach(function (tag, index) {
+      appendTagButton(el.tagPreview, tag, true, function () {
+        tagDraft.labels.splice(index, 1);
+        renderTagDraft();
+        var next = el.tagPreview.querySelectorAll('button')[index];
+        (next || el.tagInput).focus();
+      });
+    });
+    el.tagPreview.hidden = !tagDraft.labels.length;
+    updateTagEntry();
+  }
+
+  function addDraftTags(labels, remainder) {
+    if (!tagDraft) {
+      return;
+    }
+    // Keep the spelling of tags already added when a duplicate is typed or pasted.
+    tagDraft.labels = tags.tidy(labels.concat(tagDraft.labels));
+    el.tagInput.value = remainder || '';
+    renderTagDraft();
+  }
+
+  function handleTagInput(ev) {
+    if (ev.isComposing) {
+      return;
+    }
+    var parts = el.tagInput.value.split(',');
+    if (parts.length > 1) {
+      var remainder = parts.pop().replace(/^\s+/, '');
+      addDraftTags(parts, remainder);
+    } else {
+      updateTagEntry();
     }
   }
 
@@ -1141,12 +1230,22 @@
     if (!cifra) {
       return;
     }
-    tagDraft = { cifra: cifra, folder: tagStore.scopeFor(tagFolder()), before: tagsFor(cifra) };
+    var before = tagsFor(cifra);
+    var known = libraryTagLabels();
+    tagDraft = {
+      cifra: cifra,
+      folder: tagStore.scopeFor(tagFolder()),
+      before: before,
+      labels: before.slice(),
+      known: Object.keys(known).map(function (key) { return known[key]; }).sort(function (a, b) {
+        return a.localeCompare(b, 'pt');
+      })
+    };
     closeSongMorePanel();
     el.tagSongTitle.textContent = cifra.title || cifra.id;
-    el.tagInput.value = tagDraft.before.join(', ');
+    el.tagInput.value = '';
     el.tagFormStatus.textContent = '';
-    updateTagPreview();
+    renderTagDraft();
     el.tagModal.hidden = false;
     el.tagInput.focus();
   }
@@ -1169,7 +1268,8 @@
     }
     var changed;
     try {
-      changed = tagStore.edit(folder, cifraTagId(tagDraft.cifra, true), tagDraft.before, readTagInput());
+      var labels = tags.tidy(readTagInput().concat(tagDraft.labels));
+      changed = tagStore.edit(folder, cifraTagId(tagDraft.cifra, true), tagDraft.before, labels);
     } catch (error) {
       el.tagFormStatus.textContent = error.message;
       return;
@@ -1595,30 +1695,46 @@
     renderList();
   }
 
-  function renderTagFilter() {
+  function renderTagFilter(query) {
     var labels = Object.create(null);
+    var counts = Object.create(null);
+    var hasTags = false;
     state.cifras.forEach(function (cifra) {
-      tagsFor(cifra).forEach(function (tag) {
-        labels[tags.tagKey(tag)] = tag;
+      var list = tagsFor(cifra);
+      hasTags = hasTags || list.length > 0;
+      if (!matchesSearch(cifra, query) ||
+          (state.sourceFilter !== 'all' && getCifraSource(cifra) !== state.sourceFilter)) {
+        return;
+      }
+      list.forEach(function (tag) {
+        var key = tags.tagKey(tag);
+        labels[key] = tag;
+        counts[key] = (counts[key] || 0) + 1;
       });
     });
-    var keys = Object.keys(labels).sort(function (a, b) { return a.localeCompare(b, 'pt'); });
-    if (state.tagFilter && !labels[state.tagFilter]) {
-      state.tagFilter = '';
+    if (state.tagFilter) {
+      state.tagFilterLabel = labels[state.tagFilter] || state.tagFilterLabel || state.tagFilter;
+      labels[state.tagFilter] = state.tagFilterLabel;
     }
+    var keys = Object.keys(labels).sort(function (a, b) { return labels[a].localeCompare(labels[b], 'pt'); });
     el.tagFilter.textContent = '';
-    el.tagFilter.add(new Option('Todas as tags', ''));
-    keys.forEach(function (key) { el.tagFilter.add(new Option(labels[key], key)); });
+    el.tagFilter.add(new Option(keys.length ? 'Todas as tags' : 'Sem tags nestes resultados', ''));
+    keys.forEach(function (key) {
+      var option = new Option(labels[key] + ' (' + (counts[key] || 0) + ')', key);
+      option.setAttribute('data-label', labels[key]);
+      el.tagFilter.add(option);
+    });
     el.tagFilter.value = state.tagFilter;
-    el.tagFilterRow.hidden = keys.length === 0;
+    el.tagFilter.disabled = !keys.length;
+    el.tagFilterRow.hidden = !hasTags && !state.tagFilter;
     el.tagFilterRow.classList.toggle('is-active', !!state.tagFilter);
     el.btnClearTagFilter.hidden = !state.tagFilter;
   }
 
   function renderList() {
-    renderTagFilter();
-    var counts = { all: 0, catalog: 0, drive: 0, local: 0 };
     var query = normalizeSearch(state.searchQuery);
+    renderTagFilter(query);
+    var counts = { all: 0, catalog: 0, drive: 0, local: 0 };
     var items = state.cifras.filter(function (cifra) {
       var source = getCifraSource(cifra);
       if (!matchesSearch(cifra, query) || (state.tagFilter && !tagsFor(cifra).some(function (tag) {
@@ -2865,6 +2981,8 @@
     });
     el.tagFilter.addEventListener('change', function () {
       state.tagFilter = el.tagFilter.value;
+      var option = el.tagFilter.options[el.tagFilter.selectedIndex];
+      state.tagFilterLabel = option ? option.getAttribute('data-label') || '' : '';
       state.searchQuery = el.searchInput.value;
       renderList();
     });
@@ -2872,7 +2990,11 @@
       state.tagFilter = '';
       state.searchQuery = el.searchInput.value;
       renderList();
-      el.tagFilter.focus();
+      if (el.tagFilter.disabled || el.tagFilterRow.hidden) {
+        el.searchInput.focus();
+      } else {
+        el.tagFilter.focus();
+      }
     });
     el.btnEmptyAction.addEventListener('click', function () {
       if (state.cifras.length) {
@@ -2890,7 +3012,29 @@
     el.btnEditTags.addEventListener('click', openTagEditor);
     el.btnTagClose.addEventListener('click', closeTagEditor);
     el.btnTagCancel.addEventListener('click', closeTagEditor);
-    el.tagInput.addEventListener('input', updateTagPreview);
+    el.btnAddTag.addEventListener('click', function () {
+      addDraftTags(readTagInput());
+      el.tagInput.focus();
+    });
+    el.tagInput.addEventListener('input', handleTagInput);
+    el.tagInput.addEventListener('compositionend', handleTagInput);
+    el.tagInput.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) {
+        ev.preventDefault();
+        if (readTagInput().length) {
+          addDraftTags(readTagInput());
+        }
+      }
+    });
+    el.tagInput.addEventListener('paste', function (ev) {
+      var value = ev.clipboardData && ev.clipboardData.getData('text/plain');
+      if (value && /[,\r\n]/.test(value)) {
+        ev.preventDefault();
+        var input = el.tagInput;
+        var combined = input.value.slice(0, input.selectionStart) + value + input.value.slice(input.selectionEnd);
+        addDraftTags(combined.split(/[,\r\n]/));
+      }
+    });
     el.tagForm.addEventListener('submit', saveTagEditor);
     el.tagModal.addEventListener('click', function (ev) {
       if (ev.target === el.tagModal) {
