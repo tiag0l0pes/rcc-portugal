@@ -11,6 +11,9 @@
   var STORAGE_TRANSPOSE = 'cifras_transpose_v1';
   var STORAGE_FONT = 'cifras_font_v1';
   var STORAGE_COLUMNS = 'cifras_columns_v1';
+  var STORAGE_TAGS = 'cifra-pocket-tags.json';
+  var STORAGE_TAG_DEVICE = 'cifras_tag_device_v1';
+  var tags = window.CifrasTags;
   var CIFRAS_URL = './cifras.json';
   var TESSERACT_SCRIPT = './vendor/tesseract/tesseract.min.js';
   var OCR_LANG = 'por';
@@ -282,6 +285,8 @@
     twoColumns: false,
     searchQuery: '',
     sourceFilter: 'all',
+    tagFilter: '',
+    tagFilterLabel: '',
     transposeMap: {},
     ocrBusy: false,
     driveBusy: false,
@@ -293,6 +298,12 @@
   var tesseractLoadPromise = null;
   var activeOcrWorker = null;
   var importSession = 0;
+  var tagStore;
+  var visibleTags = Object.create(null);
+  var tagDraft = null;
+  var tagSyncPromise = null;
+  var tagSyncQueued = false;
+  var tagFacets = [];
 
   /* —— DOM —— */
   var el = {};
@@ -310,7 +321,30 @@
     el.importToolbar = document.getElementById('import-toolbar');
     el.searchInput = document.getElementById('search-input');
     el.sourceFilters = document.getElementById('source-filters');
-    el.sourceChips = el.sourceFilters.querySelectorAll('button[data-source]');
+    el.sourceFilter = document.getElementById('source-filter');
+    el.tagFilterRow = document.getElementById('tag-filter-row');
+    el.tagShortcuts = document.getElementById('tag-shortcuts');
+    el.btnMoreTags = document.getElementById('btn-more-tags');
+    el.btnClearTagFilter = document.getElementById('btn-clear-tag-filter');
+    el.tagPicker = document.getElementById('tag-picker');
+    el.tagPickerSearch = document.getElementById('tag-picker-search');
+    el.tagPickerResults = document.getElementById('tag-picker-results');
+    el.tagPickerEmpty = document.getElementById('tag-picker-empty');
+    el.songTags = document.getElementById('song-tags');
+    el.btnEditTags = document.getElementById('btn-edit-tags');
+    el.tagModal = document.getElementById('tag-modal');
+    el.tagForm = document.getElementById('tag-form');
+    el.tagSongTitle = document.getElementById('tag-song-title');
+    el.tagInput = document.getElementById('tag-input');
+    el.btnAddTag = document.getElementById('btn-add-tag');
+    el.tagPreview = document.getElementById('tag-preview');
+    el.tagSuggestions = document.getElementById('tag-suggestions');
+    el.tagSuggestionsWrap = document.getElementById('tag-suggestions-wrap');
+    el.tagEmptyHint = document.getElementById('tag-empty-hint');
+    el.tagFormStatus = document.getElementById('tag-form-status');
+    el.btnTagClose = document.getElementById('btn-tag-close');
+    el.btnTagCancel = document.getElementById('btn-tag-cancel');
+    el.tagsSyncStatus = document.getElementById('tags-sync-status');
     el.btnImport = document.getElementById('btn-import');
     el.btnBack = document.getElementById('btn-back');
     el.songTitleBar = document.getElementById('song-title');
@@ -393,6 +427,7 @@
     document.body.setAttribute('data-mode', mode);
     if (mode !== 'list') {
       closeSourcesPanel();
+      closeTagPicker();
     }
   }
 
@@ -796,8 +831,12 @@
     try {
       api.beginLogin().then(function () {
         refreshDriveConnectionUi();
-        setDriveStatus('Conta ligada. Escolhe a pasta das cifras.', false);
-        openFolderPicker();
+        if (api.getFolderId()) {
+          syncDriveFolder().catch(function () {});
+        } else {
+          setDriveStatus('Conta ligada. Escolhe a pasta das cifras.', false);
+          openFolderPicker();
+        }
       }).catch(function (err) {
         setDriveStatus(err && err.message ? err.message : String(err), true);
       });
@@ -813,6 +852,7 @@
     }
     api.logout();
     refreshDriveConnectionUi();
+    refreshTags();
     setDriveStatus('Sessão Google terminada neste dispositivo.', false);
   }
 
@@ -929,6 +969,8 @@
     }
     api.setSelectedFolder(current.id === 'root' ? 'root' : current.id, current.name);
     closeFolderPicker();
+    state.tagFilter = '';
+    refreshTags();
     setDriveStatus('Pasta «' + current.name + '» seleccionada. A sincronizar…', false);
     refreshDriveConnectionUi();
     syncDriveFolder().catch(function () {
@@ -956,7 +998,7 @@
     };
   }
 
-  function syncDriveFolder() {
+  function syncDriveFolder(skipTags) {
     var api = driveApi();
     if (!api) {
       return Promise.reject(new Error('Módulo Drive não carregou.'));
@@ -969,8 +1011,16 @@
     }
     state.driveBusy = true;
     setDriveStatus('A sincronizar pasta Drive…', false);
-    return api.syncFolderToCifras(api.getFolderId(), parseDriveFilename)
+    var folderId = api.getFolderId();
+    if (!skipTags) {
+      syncTags();
+    }
+    return api.syncFolderToCifras(folderId, parseDriveFilename)
       .then(function (cifras) {
+        if (api.getFolderId() !== folderId || !api.isConnected()) {
+          state.driveBusy = false;
+          return cifras;
+        }
         var syncAt = new Date().toISOString();
         if (!persistDriveCifras(cifras, syncAt)) {
           throw new Error('Não foi possível guardar o Drive offline. As cifras já guardadas foram mantidas.');
@@ -988,6 +1038,254 @@
         setDriveStatus(err && err.message ? err.message : String(err), true);
         return Promise.reject(err);
       });
+  }
+
+  /* —— Tags —— */
+  function tagFolder() {
+    var api = driveApi();
+    return api ? api.getFolderId() : '';
+  }
+
+  function cifraTagId(cifra, create) {
+    if (isDriveCifra(cifra)) {
+      return 'drive:' + (cifra.driveFileId || cifra.id.replace(/^drive-/, ''));
+    }
+    if (!isLocalCifra(cifra)) {
+      return 'catalog:' + cifra.id;
+    }
+    if (cifra.tagId) {
+      return 'local:' + cifra.tagId;
+    }
+    var device = storageGet(STORAGE_TAG_DEVICE);
+    if (!device && create) {
+      device = tags.newId();
+      if (!storageSet(STORAGE_TAG_DEVICE, device)) {
+        throw new Error('Não foi possível guardar as tags neste dispositivo.');
+      }
+    }
+    return device ? 'local:' + device + '/' + cifra.id : '';
+  }
+
+  function tagsFor(cifra) {
+    return visibleTags[cifraTagId(cifra)] || [];
+  }
+
+  function renderSongTags(cifra) {
+    renderTagChips(el.songTags, cifra ? tagsFor(cifra) : []);
+  }
+
+  function renderTagChips(list, labels) {
+    list.textContent = '';
+    labels.forEach(function (tag) {
+      var item = document.createElement('li');
+      item.className = 'song-tag';
+      item.textContent = tag;
+      list.appendChild(item);
+    });
+    list.hidden = labels.length === 0;
+  }
+
+  function readTagInput() {
+    return tags.tidy(el.tagInput.value.split(/[,\r\n]/));
+  }
+
+  function libraryTagLabels() {
+    var labels = Object.create(null);
+    state.cifras.forEach(function (cifra) {
+      tagsFor(cifra).forEach(function (tag) {
+        labels[tags.tagKey(tag)] = tag;
+      });
+    });
+    return labels;
+  }
+
+  function appendTagButton(list, tag, removing, action) {
+    var item = document.createElement('li');
+    var button = document.createElement('button');
+    var label = document.createElement('span');
+    button.type = 'button';
+    button.className = removing ? 'btn tag-remove' : 'btn';
+    button.setAttribute('aria-label', (removing ? 'Remover tag: ' : 'Adicionar tag: ') + tag);
+    label.className = 'tag-chip-label';
+    label.textContent = removing ? tag : '+ ' + tag;
+    button.appendChild(label);
+    if (removing) {
+      var mark = document.createElement('span');
+      mark.className = 'tag-chip-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      mark.textContent = '×';
+      button.appendChild(mark);
+    }
+    button.addEventListener('click', action);
+    item.appendChild(button);
+    list.appendChild(item);
+  }
+
+  function updateTagEntry() {
+    if (!tagDraft) {
+      return;
+    }
+    var entry = readTagInput();
+    el.btnAddTag.disabled = !entry.length;
+    var hint = !entry.length && !tagDraft.labels.length && tagDraft.before.length
+      ? 'Ao guardar, esta cifra fica sem tags.' : '';
+    if (hint !== el.tagEmptyHint.textContent) {
+      el.tagEmptyHint.textContent = hint;
+    }
+    var selected = Object.create(null);
+    tagDraft.labels.forEach(function (tag) { selected[tags.tagKey(tag)] = true; });
+    var query = normalizeSearch(el.tagInput.value);
+    var suggestions = tagDraft.known.filter(function (tag) {
+      return !selected[tags.tagKey(tag)] && normalizeSearch(tag).indexOf(query) !== -1;
+    }).slice(0, 5);
+    el.tagSuggestions.textContent = '';
+    suggestions.forEach(function (tag) {
+      appendTagButton(el.tagSuggestions, tag, false, function () {
+        addDraftTags([tag]);
+        el.tagInput.focus();
+      });
+    });
+    el.tagSuggestionsWrap.hidden = !suggestions.length;
+  }
+
+  function renderTagDraft() {
+    el.tagPreview.textContent = '';
+    tagDraft.labels.forEach(function (tag, index) {
+      appendTagButton(el.tagPreview, tag, true, function () {
+        tagDraft.labels.splice(index, 1);
+        renderTagDraft();
+        var next = el.tagPreview.querySelectorAll('button')[index];
+        (next || el.tagInput).focus();
+      });
+    });
+    el.tagPreview.hidden = !tagDraft.labels.length;
+    updateTagEntry();
+  }
+
+  function addDraftTags(labels, remainder) {
+    if (!tagDraft) {
+      return;
+    }
+    // Keep the spelling of tags already added when a duplicate is typed or pasted.
+    tagDraft.labels = tags.tidy(labels.concat(tagDraft.labels));
+    el.tagInput.value = remainder || '';
+    renderTagDraft();
+  }
+
+  function handleTagInput(ev) {
+    if (ev.isComposing) {
+      return;
+    }
+    var parts = el.tagInput.value.split(',');
+    if (parts.length > 1) {
+      var remainder = parts.pop().replace(/^\s+/, '');
+      addDraftTags(parts, remainder);
+    } else {
+      updateTagEntry();
+    }
+  }
+
+  function refreshTags() {
+    visibleTags = tagStore.visible(tagFolder());
+    if (state.view === 'list') {
+      renderList();
+    } else if (state.view === 'song') {
+      renderSongTags(findCifraById(state.currentId));
+    }
+  }
+
+  function tagStatus(message, failed) {
+    el.tagsSyncStatus.classList.toggle('is-error', !!failed);
+    el.tagsSyncStatus.textContent = message;
+  }
+
+  function syncTags() {
+    var api = driveApi();
+    var folder = tagFolder();
+    if (!api || !api.isConnected() || !folder || navigator.onLine === false) {
+      if (tagStore.hasPending(folder)) {
+        tagStatus('Tags guardadas neste dispositivo. Serão sincronizadas quando ligares o Drive.');
+      }
+      return;
+    }
+    if (tagSyncPromise) {
+      tagSyncQueued = true;
+      return;
+    }
+    tagStatus('A sincronizar tags…');
+    tagSyncPromise = Promise.resolve().then(function () {
+      return tags.sync(tagStore, folder, api.tagFiles(folder, tags.FILE));
+    }).then(function () {
+      tagStatus('Tags sincronizadas.');
+    }).catch(function (error) {
+      tagStatus(error.message + ' As alterações locais foram mantidas.', true);
+      if (!api.isConnected()) {
+        refreshDriveConnectionUi();
+      }
+    }).then(function () {
+      tagSyncPromise = null;
+      refreshTags();
+      if (tagSyncQueued) {
+        tagSyncQueued = false;
+        syncTags();
+      }
+    });
+  }
+
+  function openTagEditor() {
+    var cifra = findCifraById(state.currentId);
+    if (!cifra) {
+      return;
+    }
+    var before = tagsFor(cifra);
+    var known = libraryTagLabels();
+    tagDraft = {
+      cifra: cifra,
+      folder: tagStore.scopeFor(tagFolder()),
+      before: before,
+      labels: before.slice(),
+      known: Object.keys(known).map(function (key) { return known[key]; }).sort(function (a, b) {
+        return a.localeCompare(b, 'pt');
+      })
+    };
+    closeSongMorePanel();
+    el.tagSongTitle.textContent = cifra.title || cifra.id;
+    el.tagInput.value = '';
+    el.tagFormStatus.textContent = '';
+    renderTagDraft();
+    el.tagModal.hidden = false;
+    el.tagInput.focus();
+  }
+
+  function closeTagEditor() {
+    tagDraft = null;
+    el.tagModal.hidden = true;
+    el.btnSongMore.focus();
+  }
+
+  function saveTagEditor(ev) {
+    ev.preventDefault();
+    if (!tagDraft) {
+      return;
+    }
+    var folder = tagFolder();
+    if (tagDraft.folder !== tagStore.scopeFor(folder)) {
+      el.tagFormStatus.textContent = 'A pasta do Drive mudou. Fecha e volta a abrir as tags desta cifra.';
+      return;
+    }
+    var changed;
+    try {
+      var labels = tags.tidy(readTagInput().concat(tagDraft.labels));
+      changed = tagStore.edit(folder, cifraTagId(tagDraft.cifra, true), tagDraft.before, labels);
+    } catch (error) {
+      el.tagFormStatus.textContent = error.message;
+      return;
+    }
+    closeTagEditor();
+    if (changed) {
+      refreshTags();
+      syncTags();
+    }
   }
 
   /* —— Transposição persistente por música —— */
@@ -1404,33 +1702,170 @@
     renderList();
   }
 
+  function renderTagFilter(query) {
+    var labels = Object.create(null);
+    state.cifras.forEach(function (cifra) {
+      var inResults = matchesSearch(cifra, query) &&
+        (state.sourceFilter === 'all' || getCifraSource(cifra) === state.sourceFilter);
+      tagsFor(cifra).forEach(function (tag) {
+        var key = tags.tagKey(tag);
+        var facet = labels[key] || (labels[key] = { key: key, label: tag, count: 0, total: 0 });
+        facet.total += 1;
+        facet.count += inResults ? 1 : 0;
+      });
+    });
+    if (state.tagFilter) {
+      var selected = labels[state.tagFilter];
+      state.tagFilterLabel = selected ? selected.label : (state.tagFilterLabel || state.tagFilter);
+      if (!selected) {
+        labels[state.tagFilter] = { key: state.tagFilter, label: state.tagFilterLabel, count: 0, total: 0 };
+      }
+    }
+    var keys = Object.keys(labels);
+    tagFacets = keys.map(function (key) { return labels[key]; }).filter(function (facet) {
+      return facet.count > 0 || facet.key === state.tagFilter;
+    }).sort(function (a, b) {
+      return a.label.localeCompare(b.label, 'pt');
+    });
+    var shortcuts = tagFacets.slice().sort(function (a, b) {
+      if (a.key === state.tagFilter || b.key === state.tagFilter) {
+        return a.key === state.tagFilter ? -1 : 1;
+      }
+      return b.total - a.total || a.label.localeCompare(b.label, 'pt');
+    });
+    el.tagFilterRow.hidden = keys.length === 0;
+    el.btnClearTagFilter.hidden = !state.tagFilter;
+    if (el.tagFilterRow.hidden) {
+      closeTagPicker();
+    }
+    renderTagChoices(el.tagShortcuts, shortcuts.slice(0, 3));
+    if (!el.tagPicker.hidden) {
+      renderTagPicker();
+    }
+  }
+
+  function renderTagChoices(container, choices) {
+    var signature = JSON.stringify([state.tagFilter, choices]);
+    if (signature === container.getAttribute('data-rendered')) {
+      return;
+    }
+    var active = document.activeElement;
+    var focusedKey = container.contains(active) && active.getAttribute('data-tag');
+    var restoreFocus;
+    container.setAttribute('data-rendered', signature);
+    container.textContent = '';
+    choices.forEach(function (facet) {
+      var button = document.createElement('button');
+      var label = document.createElement('span');
+      var count = document.createElement('span');
+      button.type = 'button';
+      button.className = 'btn';
+      button.setAttribute('data-tag', facet.key);
+      button.setAttribute('aria-pressed', facet.key === state.tagFilter ? 'true' : 'false');
+      label.className = 'tag-choice-label';
+      label.textContent = facet.label;
+      count.className = 'tag-choice-count';
+      count.textContent = '(' + facet.count + ')';
+      button.appendChild(label);
+      button.appendChild(count);
+      button.addEventListener('click', function () {
+        setTagFilter(facet.key, facet.label);
+      });
+      if (container === el.tagPickerResults) {
+        var item = document.createElement('li');
+        item.appendChild(button);
+        container.appendChild(item);
+      } else {
+        container.appendChild(button);
+      }
+      if (facet.key === focusedKey) {
+        restoreFocus = button;
+      }
+    });
+    if (focusedKey) {
+      if (restoreFocus && restoreFocus.offsetWidth) {
+        restoreFocus.focus();
+      } else if (container === el.tagPickerResults) {
+        el.tagPickerSearch.focus();
+      } else {
+        focusTagFilter();
+      }
+    }
+  }
+
+  function renderTagPicker() {
+    var query = normalizeSearch(el.tagPickerSearch.value);
+    var choices = tagFacets.filter(function (facet) {
+      return normalizeSearch(facet.label).indexOf(query) !== -1;
+    });
+    renderTagChoices(el.tagPickerResults, choices);
+    el.tagPickerEmpty.hidden = choices.length > 0;
+    el.tagPickerEmpty.textContent = query ? 'Nenhuma tag corresponde à pesquisa.' : 'Sem tags nestes resultados.';
+  }
+
+  function closeTagPicker() {
+    el.tagPicker.hidden = true;
+    el.btnMoreTags.setAttribute('aria-expanded', 'false');
+  }
+
+  function focusTagFilter() {
+    if (el.tagFilterRow.hidden) {
+      el.searchInput.focus();
+      return;
+    }
+    var active = el.tagShortcuts.querySelector('[aria-pressed="true"]');
+    (active || el.btnMoreTags).focus();
+  }
+
+  function setTagFilter(key, label) {
+    closeTagPicker();
+    state.tagFilter = key;
+    state.tagFilterLabel = label;
+    state.searchQuery = el.searchInput.value;
+    renderList();
+    focusTagFilter();
+  }
+
   function renderList() {
-    var counts = { all: 0, catalog: 0, drive: 0, local: 0 };
     var query = normalizeSearch(state.searchQuery);
+    renderTagFilter(query);
+    var counts = { all: 0, catalog: 0, drive: 0, local: 0 };
+    var matchesWithoutTag = false;
     var items = state.cifras.filter(function (cifra) {
       var source = getCifraSource(cifra);
       if (!matchesSearch(cifra, query)) {
         return false;
       }
+      var matchesSource = state.sourceFilter === 'all' || source === state.sourceFilter;
+      matchesWithoutTag = matchesWithoutTag || matchesSource;
+      if (state.tagFilter && !tagsFor(cifra).some(function (tag) {
+        return tags.tagKey(tag) === state.tagFilter;
+      })) {
+        return false;
+      }
       counts[source] += 1;
       counts.all += 1;
-      return state.sourceFilter === 'all' || source === state.sourceFilter;
+      return matchesSource;
     });
 
     el.sourceFilters.hidden = state.cifras.length === 0;
-    for (var n = 0; n < el.sourceChips.length; n++) {
-      var chip = el.sourceChips[n];
-      var source = chip.getAttribute('data-source');
-      chip.setAttribute('aria-pressed', source === state.sourceFilter ? 'true' : 'false');
-      chip.lastElementChild.textContent = counts[source];
+    el.sourceFilters.classList.toggle('is-active', state.sourceFilter !== 'all');
+    el.sourceFilter.value = state.sourceFilter;
+    var sourceLabels = { all: 'Todas', catalog: 'Catálogo', drive: 'Drive', local: 'Locais' };
+    for (var n = 0; n < el.sourceFilter.options.length; n++) {
+      var option = el.sourceFilter.options[n];
+      option.textContent = sourceLabels[option.value] + ' (' + counts[option.value] + ')';
     }
     el.songList.innerHTML = '';
     el.emptyList.hidden = items.length !== 0;
     if (!items.length) {
       var hasCifras = state.cifras.length > 0;
-      el.emptyListMessage.textContent = hasCifras ? 'Nenhuma cifra corresponde à pesquisa ou à origem selecionada.'
-        : 'Ainda não há cifras neste dispositivo.';
-      el.btnEmptyAction.textContent = hasCifras ? 'Limpar filtros' : 'Abrir Fontes';
+      var clearTagOnly = state.tagFilter && matchesWithoutTag;
+      el.emptyListMessage.textContent = clearTagOnly
+        ? 'Há cifras para a pesquisa e a origem atuais, mas nenhuma tem esta tag.'
+        : hasCifras ? 'Nenhuma cifra corresponde aos filtros selecionados.' : 'Ainda não há cifras neste dispositivo.';
+      el.btnEmptyAction.textContent = clearTagOnly ? 'Limpar tag' : hasCifras ? 'Limpar filtros' : 'Abrir Fontes';
+      el.btnEmptyAction.setAttribute('data-action', clearTagOnly ? 'clear-tag' : hasCifras ? 'reset' : 'sources');
     }
 
     var i;
@@ -1444,6 +1879,10 @@
         var source = getCifraSource(cifra);
         var badge = source === 'catalog' ? '' :
           '<span class="' + getSourceBadgeClass(source) + '">' + source.toUpperCase() + '</span>';
+        var labels = tagsFor(cifra);
+        var tagMarkup = labels.length ? '<span class="song-list-tags">' + labels.map(function (tag) {
+          return '<span class="song-tag">' + escapeHtml(tag) + '</span>';
+        }).join('') + '</span>' : '';
         var key = getDeclaredKey(cifra.content);
         btn.innerHTML =
           (key ? '<span class="song-list-key" title="Tom original"><span class="search-label">Tom original: </span>' +
@@ -1453,7 +1892,7 @@
           '<span class="song-list-info"><span class="song-list-title">' + escapeHtml(cifra.title || cifra.id) + '</span>' +
           '<span class="song-list-byline">' +
           (cifra.artist ? '<span class="song-list-artist">' + escapeHtml(cifra.artist) + '</span>' : '') + badge +
-          '</span></span><svg class="icon song-list-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+          '</span>' + tagMarkup + '</span><svg class="icon song-list-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
           '<path d="m9 6 6 6-6 6"/></svg>';
         btn.addEventListener('click', function () {
           openSong(cifra.id);
@@ -1578,12 +2017,7 @@
       var api = driveApi();
       el.btnUploadDrive.hidden = !(isLocal && api && api.isConnected() && api.getFolderId());
     }
-    if (el.songMoreWrap) {
-      el.songMoreWrap.hidden = !(isLocal || isDrive);
-    }
-    if (!(isLocal || isDrive)) {
-      closeSongMorePanel();
-    }
+    el.songMoreWrap.hidden = !cifra;
   }
 
   function openSong(id) {
@@ -1618,6 +2052,7 @@
     el.songSource.textContent = source.toUpperCase();
     el.songSource.hidden = source === 'catalog';
     updateLocalActionsVisibility(cifra);
+    renderSongTags(cifra);
 
     updateTransposeIndicator();
     updateSongLayoutClass();
@@ -1690,7 +2125,7 @@
     }
   }
 
-  function syncOffline() {
+  function syncOffline(skipTags) {
     if (el.btnSync.disabled) {
       return Promise.resolve();
     }
@@ -1736,7 +2171,7 @@
           return null;
         }
         setSyncStatus('A sincronizar o Google Drive…', 'working');
-        return syncDriveFolder().then(function () {
+        return syncDriveFolder(skipTags).then(function () {
           updateSyncStatus();
         }).catch(function (driveErr) {
           setSyncStatus(state.repoStorageFailed
@@ -2434,6 +2869,7 @@
           filename: buildFilename(artist, title),
           content: content,
           source: 'local',
+          tagId: existing.tagId,
           createdAt: existing.createdAt || new Date().toISOString(),
           updatedAt: new Date().toISOString()
         };
@@ -2598,6 +3034,7 @@
       filename: buildFilename(artist, title),
       content: content,
       source: 'local',
+      tagId: tags.newId(),
       createdAt: new Date().toISOString()
     };
 
@@ -2641,17 +3078,34 @@
       el.btnSources.addEventListener('click', toggleSourcesPanel);
     }
     el.btnSourcesClose.addEventListener('click', dismissSourcesPanel);
-    el.sourceFilters.addEventListener('click', function (ev) {
-      var chip = ev.target.closest('button[data-source]');
-      if (chip) {
-        setSourceFilter(chip.getAttribute('data-source'));
+    el.sourceFilter.addEventListener('change', function () {
+      setSourceFilter(el.sourceFilter.value);
+    });
+    el.btnMoreTags.addEventListener('click', function () {
+      if (!el.tagPicker.hidden) {
+        closeTagPicker();
+        return;
       }
+      el.tagPickerSearch.value = '';
+      el.tagPicker.hidden = false;
+      el.btnMoreTags.setAttribute('aria-expanded', 'true');
+      renderTagPicker();
+      el.tagPickerSearch.focus();
+    });
+    el.tagPickerSearch.addEventListener('input', renderTagPicker);
+    el.btnClearTagFilter.addEventListener('click', function () {
+      setTagFilter('', '');
     });
     el.btnEmptyAction.addEventListener('click', function () {
-      if (state.cifras.length) {
+      var action = el.btnEmptyAction.getAttribute('data-action');
+      if (action === 'clear-tag') {
+        setTagFilter('', '');
+      } else if (action === 'reset') {
         el.searchInput.value = '';
+        state.tagFilter = '';
+        state.tagFilterLabel = '';
         setSourceFilter('all');
-        el.sourceChips[0].focus();
+        el.searchInput.focus();
       } else {
         openSourcesPanel();
       }
@@ -2659,6 +3113,44 @@
     if (el.btnSongMore) {
       el.btnSongMore.addEventListener('click', toggleSongMorePanel);
     }
+    el.btnEditTags.addEventListener('click', openTagEditor);
+    el.btnTagClose.addEventListener('click', closeTagEditor);
+    el.btnTagCancel.addEventListener('click', closeTagEditor);
+    el.btnAddTag.addEventListener('click', function () {
+      addDraftTags(readTagInput());
+      el.tagInput.focus();
+    });
+    el.tagInput.addEventListener('input', handleTagInput);
+    el.tagInput.addEventListener('compositionend', handleTagInput);
+    el.tagInput.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) {
+        ev.preventDefault();
+        if (readTagInput().length) {
+          addDraftTags(readTagInput());
+        }
+      }
+    });
+    el.tagInput.addEventListener('paste', function (ev) {
+      var value = ev.clipboardData && ev.clipboardData.getData('text/plain');
+      if (value && /[,\r\n]/.test(value)) {
+        ev.preventDefault();
+        var input = el.tagInput;
+        var combined = input.value.slice(0, input.selectionStart) + value + input.value.slice(input.selectionEnd);
+        addDraftTags(combined.split(/[,\r\n]/));
+      }
+    });
+    el.tagForm.addEventListener('submit', saveTagEditor);
+    el.tagModal.addEventListener('click', function (ev) {
+      if (ev.target === el.tagModal) {
+        closeTagEditor();
+      }
+    });
+    window.addEventListener('online', syncTags);
+    window.addEventListener('storage', function (ev) {
+      if (ev.key === STORAGE_TAGS || ev.key === null) {
+        refreshTags();
+      }
+    });
     el.btnSync.addEventListener('click', function () {
       syncOffline();
     });
@@ -2813,6 +3305,9 @@
     }
 
     document.addEventListener('click', function (ev) {
+      if (!el.tagPicker.hidden && !el.tagFilterRow.contains(ev.target)) {
+        closeTagPicker();
+      }
       if (!el.sourcesPanel.hidden && el.driveFolderModal.hidden && !el.driveFolderModal.contains(ev.target) &&
           !el.sourcesPanel.contains(ev.target) && !el.btnSources.contains(ev.target) &&
           !el.btnEmptyAction.contains(ev.target)) {
@@ -2823,6 +3318,9 @@
       }
     });
     document.addEventListener('focus', function (ev) {
+      if (!el.tagPicker.hidden && !el.tagFilterRow.contains(ev.target)) {
+        closeTagPicker();
+      }
       if (!el.sourcesPanel.hidden && el.driveFolderModal.hidden &&
           !el.sourcesPanel.contains(ev.target) && !el.btnSources.contains(ev.target)) {
         closeSourcesPanel();
@@ -2832,6 +3330,23 @@
       }
     }, true);
     document.addEventListener('keydown', function (ev) {
+      if (!el.tagModal.hidden) {
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          closeTagEditor();
+        } else if (ev.key === 'Tab') {
+          var first = el.btnTagClose;
+          var last = el.tagForm.querySelector('button[type="submit"]');
+          if (ev.shiftKey && document.activeElement === first) {
+            ev.preventDefault();
+            last.focus();
+          } else if (!ev.shiftKey && document.activeElement === last) {
+            ev.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
       if (ev.key !== 'Escape') {
         return;
       }
@@ -2840,6 +3355,9 @@
         el.btnDriveMain.focus();
       } else if (!el.sourcesPanel.hidden) {
         dismissSourcesPanel();
+      } else if (!el.tagPicker.hidden) {
+        closeTagPicker();
+        el.btnMoreTags.focus();
       } else if (!el.songMorePanel.hidden) {
         closeSongMorePanel();
         el.btnSongMore.focus();
@@ -2864,6 +3382,10 @@
   /* —— Boot —— */
   function init() {
     cacheDom();
+    tagStore = tags.createStore(function () { return storageGet(STORAGE_TAGS); }, function (value) {
+      return storageSet(STORAGE_TAGS, value);
+    });
+    visibleTags = tagStore.visible(tagFolder());
     setAppMode('list');
 
     var savedTheme = storageGet(STORAGE_THEME);
@@ -2900,7 +3422,8 @@
     }
 
     /* Tentar sync automático na abertura (não bloqueia UI) */
-    syncOffline();
+    syncTags();
+    syncOffline(true);
   }
 
   if (document.readyState === 'loading') {

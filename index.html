@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.json?v=23">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png?v=23">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=23">
-  <link rel="stylesheet" href="./styles.css?v=24">
+  <link rel="stylesheet" href="./styles.css?v=29">
 </head>
 <body data-mode="list">
   <header id="app-header" class="app-header">
@@ -49,6 +49,7 @@
         </button>
       </div>
       <p id="drive-status" class="drive-status" aria-live="polite"></p>
+      <p id="tags-sync-status" class="drive-status" aria-live="polite"></p>
 
       <div id="drive-settings" class="drive-settings" hidden>
         <p class="drive-help">
@@ -80,11 +81,30 @@
         <label class="search-label" for="search-input">Pesquisar por título ou artista</label>
         <input type="search" id="search-input" class="search-input" placeholder="Título ou artista…" autocomplete="off" enterkeyhint="search">
       </div>
-      <div id="source-filters" class="source-filters" role="group" aria-label="Filtrar por origem" hidden>
-        <button type="button" class="btn source-chip" data-source="all" aria-pressed="true">Todas <span>0</span></button>
-        <button type="button" class="btn source-chip" data-source="catalog" aria-pressed="false">Catálogo <span>0</span></button>
-        <button type="button" class="btn source-chip" data-source="drive" aria-pressed="false">Drive <span>0</span></button>
-        <button type="button" class="btn source-chip" data-source="local" aria-pressed="false">Locais <span>0</span></button>
+      <div id="tag-filter-row" class="tag-filter-row" role="group" aria-label="Filtrar por tag" hidden>
+        <div id="tag-shortcuts" class="tag-shortcuts"></div>
+        <button type="button" id="btn-more-tags" class="btn tag-more" aria-label="Mais tags" aria-controls="tag-picker" aria-expanded="false">Mais<span class="tag-more-label"> tags</span></button>
+        <button type="button" id="btn-clear-tag-filter" class="btn btn-icon tag-filter-clear" aria-label="Limpar tag" title="Limpar tag" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+        <div id="tag-picker" class="tag-picker" hidden>
+          <label class="import-field-label" for="tag-picker-search">Procurar uma tag</label>
+          <input type="search" id="tag-picker-search" class="import-input" placeholder="Nome da tag…" autocomplete="off">
+          <p id="tag-picker-empty" class="drive-help" aria-live="polite" hidden></p>
+          <ul id="tag-picker-results" class="tag-picker-results"></ul>
+        </div>
+      </div>
+      <div id="source-filters" class="source-filters" hidden>
+        <label for="source-filter">Origem:</label>
+        <div class="source-filter-control">
+          <select id="source-filter" class="btn">
+            <option value="all">Todas</option>
+            <option value="catalog">Catálogo</option>
+            <option value="drive">Drive</option>
+            <option value="local">Locais</option>
+          </select>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>
+        </div>
       </div>
     </div>
 
@@ -116,6 +136,7 @@
               <button type="button" id="btn-edit-drive" class="btn">Editar cifra</button>
               <button type="button" id="btn-drive-reupload" class="btn">Atualizar no Drive</button>
             </div>
+            <button type="button" id="btn-edit-tags" class="btn">Editar tags</button>
           </div>
         </div>
       </div>
@@ -183,6 +204,7 @@
     </section>
 
     <section id="view-song" class="view view-song" hidden>
+      <ul id="song-tags" class="song-tags" aria-label="Tags da cifra" hidden></ul>
       <div id="song-body-wrap" class="song-body-wrap">
         <pre id="song-body" class="song-body" tabindex="0" aria-label="Cifra"></pre>
         <pre id="song-body-col2" class="song-body song-body-col2" tabindex="0" aria-label="Segunda coluna da cifra" hidden></pre>
@@ -238,10 +260,40 @@
     </section>
   </main>
 
+  <div id="tag-modal" class="drive-modal tag-modal" hidden>
+    <form id="tag-form" class="drive-modal-card tag-modal-card" role="dialog" aria-modal="true" aria-labelledby="tag-title" aria-describedby="tag-song-title">
+      <div class="drive-modal-header tag-modal-header">
+        <div class="tag-modal-identity">
+          <h2 id="tag-title" class="tag-modal-title">Editar tags</h2>
+          <p id="tag-song-title"></p>
+        </div>
+        <button type="button" id="btn-tag-close" class="btn btn-icon" title="Fechar" aria-label="Fechar">×</button>
+      </div>
+      <label class="import-field-label" for="tag-input">Tags</label>
+      <p id="tag-hint" class="tag-modal-hint">Adiciona uma tag com Enter ou cola várias separadas por vírgulas.</p>
+      <div class="tag-entry">
+        <input type="text" id="tag-input" class="import-input" aria-describedby="tag-hint" autocomplete="off" placeholder="Ex.: Ensaio">
+        <button type="button" class="btn" id="btn-add-tag" aria-label="Adicionar tag">Adicionar</button>
+      </div>
+      <ul id="tag-preview" class="tag-chip-list" aria-label="Tags da cifra" hidden></ul>
+      <p id="tag-empty-hint" class="tag-modal-hint" aria-live="polite"></p>
+      <div id="tag-suggestions-wrap" class="tag-suggestions" hidden>
+        <p id="tag-suggestions-title" class="tag-modal-hint">Tags já usadas</p>
+        <ul id="tag-suggestions" class="tag-chip-list" aria-labelledby="tag-suggestions-title"></ul>
+      </div>
+      <p id="tag-form-status" class="drive-status is-error" role="alert"></p>
+      <div class="tag-modal-actions">
+        <button type="button" id="btn-tag-cancel" class="btn">Cancelar</button>
+        <button type="submit" class="btn btn-sync">Guardar tags</button>
+      </div>
+    </form>
+  </div>
+
   <script src="./drive-config.js"></script>
-  <script src="./drive.js"></script>
+  <script src="./drive.js?v=25"></script>
+  <script src="./tags.js?v=25"></script>
   <!-- GIS pré-carregado para o popup de Ligar Drive não ser bloqueado no Chrome -->
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="./app.js?v=24"></script>
+  <script src="./app.js?v=29"></script>
 </body>
 </html>

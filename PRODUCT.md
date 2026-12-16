@@ -25,6 +25,13 @@ Secondary: the same people may sync or edit repertoire from a phone or another t
 1. **Play:** Find a song → open → transpose / font / columns → read chords aligned to lyrics.
 2. **Stay offline:** Sync repo (and Drive when linked) so the library works without network.
 3. **Add / edit:** Create a cifra manually or extract it from a photo, save it locally, and keep playing from the same library. Local and Drive cifras can be edited.
+4. **Organise:** Add multiple tags via «Mais opções → Editar tags» on any cifra, then filter the library by tag alongside search and source.
+
+## Tags and Drive
+- A local JSON copy and pending changes live in `localStorage`. The selected Drive folder holds `cifra-pocket-tags.json` alongside the `.txt` files; the chord sheets are not rewritten. If no folder is selected yet, local changes are sent to the first folder synced. Once assigned, changes stay with that folder.
+- Before writing, the app reads the current Drive file and applies only pending additions, renames and removals. Changes to different tags are combined. For the same tag, the pending local edit wins when reconciled. A concurrent change to the Drive file triggers a fresh read and retry; failures leave changes queued locally.
+- Invalid files and duplicate files with the same name are left intact and reported in **Fontes**. To recover from duplicate files, reconcile their contents into one `cifra-pocket-tags.json` and move the other copies out of the selected folder.
+- Catalog entries and Drive files use stable source IDs. Tags on device-only cifras are still usable offline; syncing tags does not transfer the underlying local cifras to other devices.
 
 ## Success looks like
 - First viewport of the list is search + catalog, not an ops console.
