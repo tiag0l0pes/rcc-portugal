@@ -1734,7 +1734,6 @@
       return b.total - a.total || a.label.localeCompare(b.label, 'pt');
     });
     el.tagFilterRow.hidden = keys.length === 0;
-    el.tagFilterRow.classList.toggle('is-active', !!state.tagFilter);
     el.btnClearTagFilter.hidden = !state.tagFilter;
     if (el.tagFilterRow.hidden) {
       closeTagPicker();
@@ -1831,16 +1830,22 @@
     var query = normalizeSearch(state.searchQuery);
     renderTagFilter(query);
     var counts = { all: 0, catalog: 0, drive: 0, local: 0 };
+    var matchesWithoutTag = false;
     var items = state.cifras.filter(function (cifra) {
       var source = getCifraSource(cifra);
-      if (!matchesSearch(cifra, query) || (state.tagFilter && !tagsFor(cifra).some(function (tag) {
+      if (!matchesSearch(cifra, query)) {
+        return false;
+      }
+      var matchesSource = state.sourceFilter === 'all' || source === state.sourceFilter;
+      matchesWithoutTag = matchesWithoutTag || matchesSource;
+      if (state.tagFilter && !tagsFor(cifra).some(function (tag) {
         return tags.tagKey(tag) === state.tagFilter;
-      }))) {
+      })) {
         return false;
       }
       counts[source] += 1;
       counts.all += 1;
-      return state.sourceFilter === 'all' || source === state.sourceFilter;
+      return matchesSource;
     });
 
     el.sourceFilters.hidden = state.cifras.length === 0;
@@ -1855,9 +1860,12 @@
     el.emptyList.hidden = items.length !== 0;
     if (!items.length) {
       var hasCifras = state.cifras.length > 0;
-      el.emptyListMessage.textContent = hasCifras ? 'Nenhuma cifra corresponde aos filtros selecionados.'
-        : 'Ainda não há cifras neste dispositivo.';
-      el.btnEmptyAction.textContent = hasCifras ? 'Limpar filtros' : 'Abrir Fontes';
+      var clearTagOnly = state.tagFilter && matchesWithoutTag;
+      el.emptyListMessage.textContent = clearTagOnly
+        ? 'Há cifras para a pesquisa e a origem atuais, mas nenhuma tem esta tag.'
+        : hasCifras ? 'Nenhuma cifra corresponde aos filtros selecionados.' : 'Ainda não há cifras neste dispositivo.';
+      el.btnEmptyAction.textContent = clearTagOnly ? 'Limpar tag' : hasCifras ? 'Limpar filtros' : 'Abrir Fontes';
+      el.btnEmptyAction.setAttribute('data-action', clearTagOnly ? 'clear-tag' : hasCifras ? 'reset' : 'sources');
     }
 
     var i;
@@ -3089,7 +3097,10 @@
       setTagFilter('', '');
     });
     el.btnEmptyAction.addEventListener('click', function () {
-      if (state.cifras.length) {
+      var action = el.btnEmptyAction.getAttribute('data-action');
+      if (action === 'clear-tag') {
+        setTagFilter('', '');
+      } else if (action === 'reset') {
         el.searchInput.value = '';
         state.tagFilter = '';
         state.tagFilterLabel = '';

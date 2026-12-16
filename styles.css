@@ -489,7 +489,7 @@ body[data-mode="import"] .header-list-chrome {
 .tag-shortcuts .btn {
   display: inline-flex;
   align-items: center;
-  min-width: 0;
+  min-width: 44px;
   margin-right: 6px;
   padding: 6px 10px;
   border-radius: 9999px;
@@ -522,6 +522,11 @@ body[data-mode="import"] .header-list-chrome {
   margin-left: 6px;
 }
 
+.tag-filter-clear .icon {
+  width: 16px;
+  height: 16px;
+}
+
 .tag-more[aria-expanded="true"] {
   border-color: var(--accent);
   color: var(--accent);
@@ -533,8 +538,25 @@ body[data-mode="import"] .header-list-chrome {
   }
 }
 
-@media (max-width: 419px) {
-  .tag-filter-row.is-active .tag-shortcuts .btn:nth-child(n+2) {
+@media (max-width: 359px) {
+  .tag-more-label {
+    display: none;
+  }
+
+  .tag-shortcuts .btn {
+    margin-right: 4px;
+    padding-right: 6px;
+    padding-left: 6px;
+    font-size: 0.8125rem;
+  }
+
+  .tag-filter-clear {
+    margin-left: 4px;
+  }
+}
+
+@media (max-width: 299px) {
+  .tag-shortcuts .btn:nth-child(n+2) {
     display: none;
   }
 }

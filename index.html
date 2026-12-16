@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.json?v=23">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png?v=23">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=23">
-  <link rel="stylesheet" href="./styles.css?v=28">
+  <link rel="stylesheet" href="./styles.css?v=29">
 </head>
 <body data-mode="list">
   <header id="app-header" class="app-header">
@@ -83,8 +83,10 @@
       </div>
       <div id="tag-filter-row" class="tag-filter-row" role="group" aria-label="Filtrar por tag" hidden>
         <div id="tag-shortcuts" class="tag-shortcuts"></div>
-        <button type="button" id="btn-more-tags" class="btn tag-more" aria-controls="tag-picker" aria-expanded="false">Mais tags</button>
-        <button type="button" id="btn-clear-tag-filter" class="btn tag-filter-clear" aria-label="Limpar tag" hidden>Limpar</button>
+        <button type="button" id="btn-more-tags" class="btn tag-more" aria-label="Mais tags" aria-controls="tag-picker" aria-expanded="false">Mais<span class="tag-more-label"> tags</span></button>
+        <button type="button" id="btn-clear-tag-filter" class="btn btn-icon tag-filter-clear" aria-label="Limpar tag" title="Limpar tag" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
         <div id="tag-picker" class="tag-picker" hidden>
           <label class="import-field-label" for="tag-picker-search">Procurar uma tag</label>
           <input type="search" id="tag-picker-search" class="import-input" placeholder="Nome da tag…" autocomplete="off">
@@ -292,6 +294,6 @@
   <script src="./tags.js?v=25"></script>
   <!-- GIS pré-carregado para o popup de Ligar Drive não ser bloqueado no Chrome -->
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="./app.js?v=28"></script>
+  <script src="./app.js?v=29"></script>
 </body>
 </html>
