@@ -469,29 +469,147 @@ body[data-mode="import"] .header-list-chrome {
   -webkit-appearance: searchfield-cancel-button;
 }
 
+.tag-filter-row,
+.tag-shortcuts,
 .source-filters {
   display: flex;
-  flex-wrap: wrap;
-  margin: 4px -4px -4px;
+  align-items: center;
 }
 
-.source-chip.btn {
-  margin: 4px;
+.tag-filter-row {
+  position: relative;
+  margin-top: 8px;
+}
+
+.tag-shortcuts {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.tag-shortcuts .btn {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  margin-right: 6px;
   padding: 6px 10px;
-  font-size: 0.8125rem;
   border-radius: 9999px;
-  white-space: nowrap;
 }
 
-.source-chip span {
-  padding-left: 2px;
+.tag-shortcuts .tag-choice-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tag-choice-count {
+  flex: 0 0 auto;
+  margin-left: 4px;
   font-variant-numeric: tabular-nums;
 }
 
-.source-chip[aria-pressed="true"] {
+.tag-shortcuts .btn[aria-pressed="true"] {
   background: var(--accent);
   color: var(--accent-text);
   border-color: var(--accent);
+}
+
+.tag-filter-row > .btn {
+  flex: 0 0 auto;
+}
+
+.tag-filter-clear {
+  margin-left: 6px;
+}
+
+.tag-more[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+@media (max-width: 599px) {
+  .tag-shortcuts .btn:nth-child(n+3) {
+    display: none;
+  }
+}
+
+@media (max-width: 419px) {
+  .tag-filter-row.is-active .tag-shortcuts .btn:nth-child(n+2) {
+    display: none;
+  }
+}
+
+.tag-picker {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 360px;
+  max-width: 100%;
+  max-height: 48vh;
+  padding: 12px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  background: var(--bg-list);
+  box-shadow: var(--panel-shadow);
+}
+
+.tag-picker-results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag-picker-results .btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: 0 0 4px;
+  text-align: left;
+  overflow-wrap: break-word;
+}
+
+.tag-picker-results .btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.tag-picker-results .tag-choice-label {
+  min-width: 0;
+}
+
+.source-filters {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.source-filter-control {
+  position: relative;
+}
+
+.source-filter-control select {
+  border-color: transparent;
+  background-color: transparent;
+  padding: 6px 32px 6px 8px;
+  font-size: inherit;
+}
+
+.source-filters.is-active select {
+  color: var(--accent);
+}
+
+.source-filter-control .icon {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 /* —— Toolbar da cifra —— */
@@ -761,52 +879,6 @@ body[data-mode="import"] .header-list-chrome {
   display: block;
   font: 400 1.4375rem/1.1 var(--font-display);
   overflow-wrap: break-word;
-}
-
-.tag-filter-row {
-  display: flex;
-  align-items: center;
-  margin-top: 8px;
-  color: var(--text-muted);
-}
-
-.tag-filter-row label {
-  flex: 0 0 auto;
-  margin-right: 8px;
-  font-size: 0.875rem;
-}
-
-.tag-filter-control {
-  position: relative;
-  min-width: 0;
-}
-
-.tag-filter-control select {
-  max-width: 100%;
-  padding-right: 36px;
-  font: inherit;
-  text-overflow: ellipsis;
-}
-
-.tag-filter-row.is-active select {
-  background-color: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.tag-filter-row .tag-filter-clear {
-  flex: 0 0 auto;
-  margin-left: 8px;
-}
-
-.tag-filter-control .icon {
-  position: absolute;
-  top: 50%;
-  right: 12px;
-  width: 16px;
-  height: 16px;
-  transform: translateY(-50%);
-  pointer-events: none;
 }
 
 .song-tags,

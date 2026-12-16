@@ -303,6 +303,7 @@
   var tagDraft = null;
   var tagSyncPromise = null;
   var tagSyncQueued = false;
+  var tagFacets = [];
 
   /* —— DOM —— */
   var el = {};
@@ -320,10 +321,15 @@
     el.importToolbar = document.getElementById('import-toolbar');
     el.searchInput = document.getElementById('search-input');
     el.sourceFilters = document.getElementById('source-filters');
-    el.sourceChips = el.sourceFilters.querySelectorAll('button[data-source]');
+    el.sourceFilter = document.getElementById('source-filter');
     el.tagFilterRow = document.getElementById('tag-filter-row');
-    el.tagFilter = document.getElementById('tag-filter');
+    el.tagShortcuts = document.getElementById('tag-shortcuts');
+    el.btnMoreTags = document.getElementById('btn-more-tags');
     el.btnClearTagFilter = document.getElementById('btn-clear-tag-filter');
+    el.tagPicker = document.getElementById('tag-picker');
+    el.tagPickerSearch = document.getElementById('tag-picker-search');
+    el.tagPickerResults = document.getElementById('tag-picker-results');
+    el.tagPickerEmpty = document.getElementById('tag-picker-empty');
     el.songTags = document.getElementById('song-tags');
     el.btnEditTags = document.getElementById('btn-edit-tags');
     el.tagModal = document.getElementById('tag-modal');
@@ -421,6 +427,7 @@
     document.body.setAttribute('data-mode', mode);
     if (mode !== 'list') {
       closeSourcesPanel();
+      closeTagPicker();
     }
   }
 
@@ -1697,38 +1704,127 @@
 
   function renderTagFilter(query) {
     var labels = Object.create(null);
-    var counts = Object.create(null);
-    var hasTags = false;
     state.cifras.forEach(function (cifra) {
-      var list = tagsFor(cifra);
-      hasTags = hasTags || list.length > 0;
-      if (!matchesSearch(cifra, query) ||
-          (state.sourceFilter !== 'all' && getCifraSource(cifra) !== state.sourceFilter)) {
-        return;
-      }
-      list.forEach(function (tag) {
+      var inResults = matchesSearch(cifra, query) &&
+        (state.sourceFilter === 'all' || getCifraSource(cifra) === state.sourceFilter);
+      tagsFor(cifra).forEach(function (tag) {
         var key = tags.tagKey(tag);
-        labels[key] = tag;
-        counts[key] = (counts[key] || 0) + 1;
+        var facet = labels[key] || (labels[key] = { key: key, label: tag, count: 0, total: 0 });
+        facet.total += 1;
+        facet.count += inResults ? 1 : 0;
       });
     });
     if (state.tagFilter) {
-      state.tagFilterLabel = labels[state.tagFilter] || state.tagFilterLabel || state.tagFilter;
-      labels[state.tagFilter] = state.tagFilterLabel;
+      var selected = labels[state.tagFilter];
+      state.tagFilterLabel = selected ? selected.label : (state.tagFilterLabel || state.tagFilter);
+      if (!selected) {
+        labels[state.tagFilter] = { key: state.tagFilter, label: state.tagFilterLabel, count: 0, total: 0 };
+      }
     }
-    var keys = Object.keys(labels).sort(function (a, b) { return labels[a].localeCompare(labels[b], 'pt'); });
-    el.tagFilter.textContent = '';
-    el.tagFilter.add(new Option(keys.length ? 'Todas as tags' : 'Sem tags nestes resultados', ''));
-    keys.forEach(function (key) {
-      var option = new Option(labels[key] + ' (' + (counts[key] || 0) + ')', key);
-      option.setAttribute('data-label', labels[key]);
-      el.tagFilter.add(option);
+    var keys = Object.keys(labels);
+    tagFacets = keys.map(function (key) { return labels[key]; }).filter(function (facet) {
+      return facet.count > 0 || facet.key === state.tagFilter;
+    }).sort(function (a, b) {
+      return a.label.localeCompare(b.label, 'pt');
     });
-    el.tagFilter.value = state.tagFilter;
-    el.tagFilter.disabled = !keys.length;
-    el.tagFilterRow.hidden = !hasTags && !state.tagFilter;
+    var shortcuts = tagFacets.slice().sort(function (a, b) {
+      if (a.key === state.tagFilter || b.key === state.tagFilter) {
+        return a.key === state.tagFilter ? -1 : 1;
+      }
+      return b.total - a.total || a.label.localeCompare(b.label, 'pt');
+    });
+    el.tagFilterRow.hidden = keys.length === 0;
     el.tagFilterRow.classList.toggle('is-active', !!state.tagFilter);
     el.btnClearTagFilter.hidden = !state.tagFilter;
+    if (el.tagFilterRow.hidden) {
+      closeTagPicker();
+    }
+    renderTagChoices(el.tagShortcuts, shortcuts.slice(0, 3));
+    if (!el.tagPicker.hidden) {
+      renderTagPicker();
+    }
+  }
+
+  function renderTagChoices(container, choices) {
+    var signature = JSON.stringify([state.tagFilter, choices]);
+    if (signature === container.getAttribute('data-rendered')) {
+      return;
+    }
+    var active = document.activeElement;
+    var focusedKey = container.contains(active) && active.getAttribute('data-tag');
+    var restoreFocus;
+    container.setAttribute('data-rendered', signature);
+    container.textContent = '';
+    choices.forEach(function (facet) {
+      var button = document.createElement('button');
+      var label = document.createElement('span');
+      var count = document.createElement('span');
+      button.type = 'button';
+      button.className = 'btn';
+      button.setAttribute('data-tag', facet.key);
+      button.setAttribute('aria-pressed', facet.key === state.tagFilter ? 'true' : 'false');
+      label.className = 'tag-choice-label';
+      label.textContent = facet.label;
+      count.className = 'tag-choice-count';
+      count.textContent = '(' + facet.count + ')';
+      button.appendChild(label);
+      button.appendChild(count);
+      button.addEventListener('click', function () {
+        setTagFilter(facet.key, facet.label);
+      });
+      if (container === el.tagPickerResults) {
+        var item = document.createElement('li');
+        item.appendChild(button);
+        container.appendChild(item);
+      } else {
+        container.appendChild(button);
+      }
+      if (facet.key === focusedKey) {
+        restoreFocus = button;
+      }
+    });
+    if (focusedKey) {
+      if (restoreFocus && restoreFocus.offsetWidth) {
+        restoreFocus.focus();
+      } else if (container === el.tagPickerResults) {
+        el.tagPickerSearch.focus();
+      } else {
+        focusTagFilter();
+      }
+    }
+  }
+
+  function renderTagPicker() {
+    var query = normalizeSearch(el.tagPickerSearch.value);
+    var choices = tagFacets.filter(function (facet) {
+      return normalizeSearch(facet.label).indexOf(query) !== -1;
+    });
+    renderTagChoices(el.tagPickerResults, choices);
+    el.tagPickerEmpty.hidden = choices.length > 0;
+    el.tagPickerEmpty.textContent = query ? 'Nenhuma tag corresponde à pesquisa.' : 'Sem tags nestes resultados.';
+  }
+
+  function closeTagPicker() {
+    el.tagPicker.hidden = true;
+    el.btnMoreTags.setAttribute('aria-expanded', 'false');
+  }
+
+  function focusTagFilter() {
+    if (el.tagFilterRow.hidden) {
+      el.searchInput.focus();
+      return;
+    }
+    var active = el.tagShortcuts.querySelector('[aria-pressed="true"]');
+    (active || el.btnMoreTags).focus();
+  }
+
+  function setTagFilter(key, label) {
+    closeTagPicker();
+    state.tagFilter = key;
+    state.tagFilterLabel = label;
+    state.searchQuery = el.searchInput.value;
+    renderList();
+    focusTagFilter();
   }
 
   function renderList() {
@@ -1748,11 +1844,12 @@
     });
 
     el.sourceFilters.hidden = state.cifras.length === 0;
-    for (var n = 0; n < el.sourceChips.length; n++) {
-      var chip = el.sourceChips[n];
-      var source = chip.getAttribute('data-source');
-      chip.setAttribute('aria-pressed', source === state.sourceFilter ? 'true' : 'false');
-      chip.lastElementChild.textContent = counts[source];
+    el.sourceFilters.classList.toggle('is-active', state.sourceFilter !== 'all');
+    el.sourceFilter.value = state.sourceFilter;
+    var sourceLabels = { all: 'Todas', catalog: 'Catálogo', drive: 'Drive', local: 'Locais' };
+    for (var n = 0; n < el.sourceFilter.options.length; n++) {
+      var option = el.sourceFilter.options[n];
+      option.textContent = sourceLabels[option.value] + ' (' + counts[option.value] + ')';
     }
     el.songList.innerHTML = '';
     el.emptyList.hidden = items.length !== 0;
@@ -2973,35 +3070,31 @@
       el.btnSources.addEventListener('click', toggleSourcesPanel);
     }
     el.btnSourcesClose.addEventListener('click', dismissSourcesPanel);
-    el.sourceFilters.addEventListener('click', function (ev) {
-      var chip = ev.target.closest('button[data-source]');
-      if (chip) {
-        setSourceFilter(chip.getAttribute('data-source'));
+    el.sourceFilter.addEventListener('change', function () {
+      setSourceFilter(el.sourceFilter.value);
+    });
+    el.btnMoreTags.addEventListener('click', function () {
+      if (!el.tagPicker.hidden) {
+        closeTagPicker();
+        return;
       }
+      el.tagPickerSearch.value = '';
+      el.tagPicker.hidden = false;
+      el.btnMoreTags.setAttribute('aria-expanded', 'true');
+      renderTagPicker();
+      el.tagPickerSearch.focus();
     });
-    el.tagFilter.addEventListener('change', function () {
-      state.tagFilter = el.tagFilter.value;
-      var option = el.tagFilter.options[el.tagFilter.selectedIndex];
-      state.tagFilterLabel = option ? option.getAttribute('data-label') || '' : '';
-      state.searchQuery = el.searchInput.value;
-      renderList();
-    });
+    el.tagPickerSearch.addEventListener('input', renderTagPicker);
     el.btnClearTagFilter.addEventListener('click', function () {
-      state.tagFilter = '';
-      state.searchQuery = el.searchInput.value;
-      renderList();
-      if (el.tagFilter.disabled || el.tagFilterRow.hidden) {
-        el.searchInput.focus();
-      } else {
-        el.tagFilter.focus();
-      }
+      setTagFilter('', '');
     });
     el.btnEmptyAction.addEventListener('click', function () {
       if (state.cifras.length) {
         el.searchInput.value = '';
         state.tagFilter = '';
+        state.tagFilterLabel = '';
         setSourceFilter('all');
-        el.sourceChips[0].focus();
+        el.searchInput.focus();
       } else {
         openSourcesPanel();
       }
@@ -3201,6 +3294,9 @@
     }
 
     document.addEventListener('click', function (ev) {
+      if (!el.tagPicker.hidden && !el.tagFilterRow.contains(ev.target)) {
+        closeTagPicker();
+      }
       if (!el.sourcesPanel.hidden && el.driveFolderModal.hidden && !el.driveFolderModal.contains(ev.target) &&
           !el.sourcesPanel.contains(ev.target) && !el.btnSources.contains(ev.target) &&
           !el.btnEmptyAction.contains(ev.target)) {
@@ -3211,6 +3307,9 @@
       }
     });
     document.addEventListener('focus', function (ev) {
+      if (!el.tagPicker.hidden && !el.tagFilterRow.contains(ev.target)) {
+        closeTagPicker();
+      }
       if (!el.sourcesPanel.hidden && el.driveFolderModal.hidden &&
           !el.sourcesPanel.contains(ev.target) && !el.btnSources.contains(ev.target)) {
         closeSourcesPanel();
@@ -3245,6 +3344,9 @@
         el.btnDriveMain.focus();
       } else if (!el.sourcesPanel.hidden) {
         dismissSourcesPanel();
+      } else if (!el.tagPicker.hidden) {
+        closeTagPicker();
+        el.btnMoreTags.focus();
       } else if (!el.songMorePanel.hidden) {
         closeSongMorePanel();
         el.btnSongMore.focus();
