@@ -774,10 +774,26 @@ body[data-mode="import"] .header-list-chrome {
   margin-right: 8px;
 }
 
-.tag-filter-row select {
+.tag-filter-control {
+  position: relative;
   min-width: 0;
-  max-width: 75%;
+  max-width: calc(100% - 44px);
+}
+
+.tag-filter-control select {
+  max-width: 100%;
+  padding-right: 36px;
   font: inherit;
+}
+
+.tag-filter-control .icon {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .song-tags,
