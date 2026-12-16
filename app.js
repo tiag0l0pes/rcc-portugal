@@ -2849,8 +2849,12 @@
         var guess = guessMetaFromContent(text);
         var filename = pdf ? file.name.replace(/\.pdf$/i, '') : '';
         var fileMeta = guessMetaFromContent(filename);
-        el.importArtist.value = guess.artist || fileMeta.artist;
-        el.importTitle.value = guess.title || fileMeta.title || filename;
+        if (pdf || !el.importArtist.value) {
+          el.importArtist.value = guess.artist || fileMeta.artist;
+        }
+        if (pdf || !el.importTitle.value) {
+          el.importTitle.value = guess.title || fileMeta.title || filename;
+        }
       }
       var failed = result.failedPages && result.failedPages.length;
       if (failed) {

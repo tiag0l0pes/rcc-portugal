@@ -93,6 +93,9 @@ self.addEventListener('fetch', function (event) {
   }
 
   var url = request.url;
+  if (new URL(url).origin !== self.location.origin) {
+    return;
+  }
 
   /* cifras.json — network-first, fallback cache */
   if (isCifrasRequest(url)) {
@@ -175,7 +178,7 @@ self.addEventListener('fetch', function (event) {
         }
         return response;
       }).catch(function () {
-        return caches.match('./index.html');
+        return Response.error();
       });
     })
   );
