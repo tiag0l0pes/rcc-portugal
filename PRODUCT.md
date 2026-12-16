@@ -24,7 +24,7 @@ Secondary: the same people may sync or edit repertoire from a phone or another t
 ## Primary flows
 1. **Play:** Find a song → open → transpose / font / columns → read chords aligned to lyrics.
 2. **Stay offline:** Sync repo (and Drive when linked) so the library works without network.
-3. **Add / edit:** Create a cifra manually or extract it from a photo or PDF, review the result, and save it locally. A PDF uses its text layer when available and OCR for scanned pages. The original file never leaves the device. Extraction engines and their resources are cached as they are used online; saved cifras are available offline independently of those caches. Local and Drive cifras can be edited.
+3. **Add / edit:** Create a cifra manually or extract it from a photo or PDF, review the result, and save it locally or directly to the selected Drive folder when connected. Only the reviewed `.txt` is sent to Drive; a file with the same name is not overwritten. A PDF uses its text layer when available and OCR for scanned pages. Extraction engines and their resources are cached as they are used online; saved cifras are available offline independently of those caches. Local and Drive cifras can be edited.
 4. **Organise:** Add multiple tags via «Mais opções → Editar tags» on any cifra, then filter the library by tag alongside search and source.
 
 ## Tags and Drive

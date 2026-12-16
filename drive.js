@@ -771,7 +771,7 @@
 
   /**
    * Cria ou actualiza. Se fileId for passado, faz PATCH; senão procura por nome na pasta
-   * e actualiza, ou cria novo.
+   * e actualiza, ou cria novo. createOnly recusa substituir ficheiros existentes.
    */
   function uploadTxt(options) {
     var opts = options || {};
@@ -791,6 +791,9 @@
     }
 
     if (fileId) {
+      if (opts.createOnly) {
+        return Promise.reject(new Error('Não é possível criar uma cifra com um ID existente.'));
+      }
       return doUpdate(fileId);
     }
 
@@ -804,6 +807,9 @@
         }
       }
       if (found) {
+        if (opts.createOnly) {
+          throw new Error('Já existe uma cifra com esse nome no Drive. Altera o título e tenta novamente.');
+        }
         return doUpdate(found.id);
       }
       return createTxtFile(folderId, filename, content).then(function (meta) {
