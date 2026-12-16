@@ -2,7 +2,7 @@
    Cache-first para app shell; network-first com fallback para cifras.json
    Vendor Tesseract: cache-first on-demand (não no install, ficheiros grandes)
 */
-var CACHE_VERSION = 'cifras-v25';
+var CACHE_VERSION = 'cifras-v26';
 var SHELL_CACHE = CACHE_VERSION + '-shell';
 /* Uma atualização visual não invalida a biblioteca nem o OCR já guardados. */
 var DATA_CACHE = 'cifras-v19-data';
@@ -11,8 +11,8 @@ var VENDOR_CACHE = 'cifras-v19-vendor';
 var SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=25',
-  './app.js?v=25',
+  './styles.css?v=26',
+  './app.js?v=26',
   './tags.js?v=25',
   './drive.js?v=25',
   './drive.js',

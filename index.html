@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.json?v=23">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png?v=23">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=23">
-  <link rel="stylesheet" href="./styles.css?v=25">
+  <link rel="stylesheet" href="./styles.css?v=26">
 </head>
 <body data-mode="list">
   <header id="app-header" class="app-header">
@@ -93,6 +93,7 @@
           <select id="tag-filter" class="btn"></select>
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>
         </div>
+        <button type="button" id="btn-clear-tag-filter" class="btn tag-filter-clear" aria-label="Limpar filtro de tag" hidden>Limpar</button>
       </div>
     </div>
 
@@ -248,18 +249,23 @@
     </section>
   </main>
 
-  <div id="tag-modal" class="drive-modal" hidden>
-    <form id="tag-form" class="drive-modal-card" role="dialog" aria-modal="true" aria-labelledby="tag-title">
-      <div class="drive-modal-header">
-        <h2 id="tag-title" class="drive-modal-title">Editar tags</h2>
+  <div id="tag-modal" class="drive-modal tag-modal" hidden>
+    <form id="tag-form" class="drive-modal-card tag-modal-card" role="dialog" aria-modal="true" aria-labelledby="tag-title" aria-describedby="tag-song-title">
+      <div class="drive-modal-header tag-modal-header">
+        <div class="tag-modal-identity">
+          <h2 id="tag-title" class="tag-modal-title">Editar tags</h2>
+          <p id="tag-song-title"></p>
+        </div>
         <button type="button" id="btn-tag-close" class="btn btn-icon" title="Fechar" aria-label="Fechar">×</button>
       </div>
-      <p id="tag-song-title" class="drive-folder-path"></p>
       <label class="import-field-label" for="tag-input">Tags</label>
-      <input type="text" id="tag-input" class="import-input" aria-describedby="tag-hint" autocomplete="off">
-      <p id="tag-hint" class="drive-help">Separa as tags por vírgulas. Deixa em branco para remover todas.</p>
+      <p id="tag-hint" class="tag-modal-hint">Separa as tags por vírgulas.</p>
+      <input type="text" id="tag-input" class="import-input" aria-describedby="tag-hint tag-empty-hint" autocomplete="off" placeholder="Ex.: Ensaio, Liturgia">
+      <ul id="tag-preview" class="song-tags tag-preview" aria-hidden="true" hidden></ul>
+      <p id="tag-empty-hint" class="tag-modal-hint" aria-live="polite"></p>
       <p id="tag-form-status" class="drive-status is-error" role="alert"></p>
-      <div class="drive-actions">
+      <div class="tag-modal-actions">
+        <button type="button" id="btn-tag-cancel" class="btn">Cancelar</button>
         <button type="submit" class="btn btn-sync">Guardar tags</button>
       </div>
     </form>
@@ -270,6 +276,6 @@
   <script src="./tags.js?v=25"></script>
   <!-- GIS pré-carregado para o popup de Ligar Drive não ser bloqueado no Chrome -->
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="./app.js?v=25"></script>
+  <script src="./app.js?v=26"></script>
 </body>
 </html>

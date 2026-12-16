@@ -322,14 +322,18 @@
     el.sourceChips = el.sourceFilters.querySelectorAll('button[data-source]');
     el.tagFilterRow = document.getElementById('tag-filter-row');
     el.tagFilter = document.getElementById('tag-filter');
+    el.btnClearTagFilter = document.getElementById('btn-clear-tag-filter');
     el.songTags = document.getElementById('song-tags');
     el.btnEditTags = document.getElementById('btn-edit-tags');
     el.tagModal = document.getElementById('tag-modal');
     el.tagForm = document.getElementById('tag-form');
     el.tagSongTitle = document.getElementById('tag-song-title');
     el.tagInput = document.getElementById('tag-input');
+    el.tagPreview = document.getElementById('tag-preview');
+    el.tagEmptyHint = document.getElementById('tag-empty-hint');
     el.tagFormStatus = document.getElementById('tag-form-status');
     el.btnTagClose = document.getElementById('btn-tag-close');
+    el.btnTagCancel = document.getElementById('btn-tag-cancel');
     el.tagsSyncStatus = document.getElementById('tags-sync-status');
     el.btnImport = document.getElementById('btn-import');
     el.btnBack = document.getElementById('btn-back');
@@ -1056,15 +1060,33 @@
   }
 
   function renderSongTags(cifra) {
-    var labels = cifra ? tagsFor(cifra) : [];
-    el.songTags.textContent = '';
+    renderTagChips(el.songTags, cifra ? tagsFor(cifra) : []);
+  }
+
+  function renderTagChips(list, labels) {
+    list.textContent = '';
     labels.forEach(function (tag) {
       var item = document.createElement('li');
       item.className = 'song-tag';
       item.textContent = tag;
-      el.songTags.appendChild(item);
+      list.appendChild(item);
     });
-    el.songTags.hidden = labels.length === 0;
+    list.hidden = labels.length === 0;
+  }
+
+  function readTagInput() {
+    return tags.tidy(el.tagInput.value.split(','));
+  }
+
+  function updateTagPreview() {
+    var labels = readTagInput();
+    renderTagChips(el.tagPreview, labels);
+    var hint = !labels.length && tagDraft && tagDraft.before.length
+      ? 'Ao guardar, esta cifra fica sem tags.'
+      : '';
+    if (hint !== el.tagEmptyHint.textContent) {
+      el.tagEmptyHint.textContent = hint;
+    }
   }
 
   function refreshTags() {
@@ -1124,6 +1146,7 @@
     el.tagSongTitle.textContent = cifra.title || cifra.id;
     el.tagInput.value = tagDraft.before.join(', ');
     el.tagFormStatus.textContent = '';
+    updateTagPreview();
     el.tagModal.hidden = false;
     el.tagInput.focus();
   }
@@ -1146,7 +1169,7 @@
     }
     var changed;
     try {
-      changed = tagStore.edit(folder, cifraTagId(tagDraft.cifra, true), tagDraft.before, el.tagInput.value.split(','));
+      changed = tagStore.edit(folder, cifraTagId(tagDraft.cifra, true), tagDraft.before, readTagInput());
     } catch (error) {
       el.tagFormStatus.textContent = error.message;
       return;
@@ -1588,6 +1611,8 @@
     keys.forEach(function (key) { el.tagFilter.add(new Option(labels[key], key)); });
     el.tagFilter.value = state.tagFilter;
     el.tagFilterRow.hidden = keys.length === 0;
+    el.tagFilterRow.classList.toggle('is-active', !!state.tagFilter);
+    el.btnClearTagFilter.hidden = !state.tagFilter;
   }
 
   function renderList() {
@@ -2843,6 +2868,12 @@
       state.searchQuery = el.searchInput.value;
       renderList();
     });
+    el.btnClearTagFilter.addEventListener('click', function () {
+      state.tagFilter = '';
+      state.searchQuery = el.searchInput.value;
+      renderList();
+      el.tagFilter.focus();
+    });
     el.btnEmptyAction.addEventListener('click', function () {
       if (state.cifras.length) {
         el.searchInput.value = '';
@@ -2858,6 +2889,8 @@
     }
     el.btnEditTags.addEventListener('click', openTagEditor);
     el.btnTagClose.addEventListener('click', closeTagEditor);
+    el.btnTagCancel.addEventListener('click', closeTagEditor);
+    el.tagInput.addEventListener('input', updateTagPreview);
     el.tagForm.addEventListener('submit', saveTagEditor);
     el.tagModal.addEventListener('click', function (ev) {
       if (ev.target === el.tagModal) {
