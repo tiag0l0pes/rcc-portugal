@@ -299,6 +299,7 @@
   var activeOcrWorker = null;
   var activePdfImport = null;
   var importSession = 0;
+  var driveImportRevision = 0;
   var tagStore;
   var visibleTags = Object.create(null);
   var tagDraft = null;
@@ -1018,6 +1019,7 @@
     state.driveBusy = true;
     setDriveStatus('A sincronizar pasta Drive…', false);
     var folderId = api.getFolderId();
+    var importRevision = driveImportRevision;
     if (!skipTags) {
       syncTags();
     }
@@ -1026,6 +1028,10 @@
         if (api.getFolderId() !== folderId || !api.isConnected()) {
           state.driveBusy = false;
           return cifras;
+        }
+        if (importRevision !== driveImportRevision) {
+          // A listagem começou antes de um novo ficheiro ser criado no Drive.
+          return syncDriveFolder(true);
         }
         var syncAt = new Date().toISOString();
         if (!persistDriveCifras(cifras, syncAt)) {
@@ -3086,6 +3092,7 @@
         return cifra.driveFileId !== result.id;
       });
       next.push(entry);
+      driveImportRevision += 1;
       if (!persistDriveCifras(next, state.driveSyncAt)) {
         applyDriveCifras(next, state.driveSyncAt);
         window.alert('Cifra guardada no Drive, mas não foi possível guardá-la para consulta offline.');
