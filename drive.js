@@ -259,7 +259,7 @@
   }
 
   function isConnected() {
-    return !!storageGet(LS_ACCESS);
+    return tokenStillValid();
   }
 
   function getStoredEmail() {
@@ -633,7 +633,7 @@
     });
   }
 
-  function createTxtFile(folderId, filename, content) {
+  function createMultipartFile(folderId, filename, content, mimeType, request) {
     var fid = extractFolderId(folderId || getFolderId());
     if (!fid) {
       return Promise.reject(new Error('Folder ID em falta.'));
@@ -642,19 +642,19 @@
     var meta = JSON.stringify({
       name: filename,
       parents: [fid],
-      mimeType: 'text/plain'
+      mimeType: mimeType
     });
     var body =
       '--' + boundary + '\r\n' +
       'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
       meta + '\r\n' +
       '--' + boundary + '\r\n' +
-      'Content-Type: text/plain; charset=UTF-8\r\n\r\n' +
+      'Content-Type: ' + mimeType + '; charset=UTF-8\r\n\r\n' +
       String(content || '') + '\r\n' +
       '--' + boundary + '--';
 
     var url = DRIVE_UPLOAD + '/files?uploadType=multipart&supportsAllDrives=true';
-    return driveFetch(url, {
+    return request(url, {
       method: 'POST',
       headers: { 'Content-Type': 'multipart/related; boundary=' + boundary },
       body: body
@@ -667,6 +667,106 @@
         return data;
       });
     });
+  }
+
+  function createTxtFile(folderId, filename, content) {
+    return createMultipartFile(folderId, filename, content, 'text/plain', driveFetch);
+  }
+
+  function tagFiles(folderId, filename) {
+    var token = storageGet(LS_ACCESS);
+    var v2 = 'https://www.googleapis.com/drive/v2/files/';
+
+    function checkSession() {
+      if (!tokenStillValid() || storageGet(LS_ACCESS) !== token || getFolderId() !== folderId) {
+        throw new Error('A ligação ou a pasta do Drive mudou. Volta a sincronizar as tags.');
+      }
+    }
+
+    function request(url, options) {
+      return Promise.resolve().then(function () {
+        checkSession();
+        var opts = options || {};
+        return fetch(url, {
+          cache: 'no-store',
+          method: opts.method || 'GET',
+          headers: Object.assign({ Authorization: 'Bearer ' + token }, opts.headers),
+          body: opts.body
+        });
+      }).then(function (res) {
+        checkSession();
+        if (!res.ok) {
+          if (res.status === 401) {
+            storageRemove(LS_ACCESS);
+            storageRemove(LS_EXPIRES);
+          }
+          var err = new Error('Não foi possível sincronizar o ficheiro de tags (HTTP ' + res.status + ').');
+          err.status = res.status;
+          throw err;
+        }
+        return res;
+      });
+    }
+
+    function json(url) {
+      return request(url).then(function (res) { return res.json(); });
+    }
+
+    function find(key, pageToken, found) {
+      // Os IDs de pasta do Drive não contêm aspas; o nome é fixo na app.
+      var q = "'" + key + "' in parents and trashed = false and name = '" + filename + "'";
+      var url = DRIVE_API + '/files?q=' + encodeURIComponent(q) +
+        '&fields=nextPageToken,files(id)&pageSize=100&supportsAllDrives=true&includeItemsFromAllDrives=true';
+      if (pageToken) {
+        url += '&pageToken=' + encodeURIComponent(pageToken);
+      }
+      return json(url).then(function (data) {
+        var files = found.concat(data.files || []);
+        if (files.length > 1) {
+          throw new Error('Há mais de um ficheiro «' + filename + '» nesta pasta. Mantém apenas o ficheiro reconciliado e tenta de novo.');
+        }
+        return data.nextPageToken ? find(key, data.nextPageToken, files) : files[0];
+      });
+    }
+
+    return {
+      folderId: function () {
+        checkSession();
+        return folderId !== 'root'
+          ? Promise.resolve(folderId)
+          : json(DRIVE_API + '/files/root?fields=id').then(function (data) { return data.id; });
+      },
+      read: function (key) {
+        return find(key, null, []).then(function (file) {
+          if (!file) {
+            return null;
+          }
+          var id = encodeURIComponent(file.id);
+          // A v2 fornece um ETag de metadados para o PUT condicional do conteúdo.
+          return json(v2 + id + '?fields=etag,title,labels(trashed),parents(id)&supportsAllDrives=true')
+            .then(function (meta) {
+              if (!meta.etag || meta.title !== filename || (meta.labels && meta.labels.trashed) ||
+                  !(meta.parents || []).some(function (parent) { return parent.id === key; })) {
+                throw new Error('O ficheiro de tags mudou de nome ou pasta, ou não permite uma atualização segura.');
+              }
+              return request(DRIVE_API + '/files/' + id + '?alt=media&supportsAllDrives=true')
+                .then(function (res) { return res.text(); })
+                .then(function (text) { return { id: file.id, etag: meta.etag, text: text }; });
+            });
+        });
+      },
+      write: function (key, file, content) {
+        if (!file) {
+          return createMultipartFile(key, filename, content, 'application/json', request);
+        }
+        return request('https://www.googleapis.com/upload/drive/v2/files/' + encodeURIComponent(file.id) +
+          '?uploadType=media&supportsAllDrives=true', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json; charset=UTF-8', 'If-Match': file.etag },
+          body: content
+        });
+      }
+    };
   }
 
   /**
@@ -782,6 +882,7 @@
     listTxtFiles: listTxtFiles,
     downloadFile: downloadFile,
     uploadTxt: uploadTxt,
+    tagFiles: tagFiles,
     syncFolderToCifras: syncFolderToCifras,
     fetchAccountEmail: function () {
       return ensureAccessToken().then(function (token) {
