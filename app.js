@@ -332,6 +332,7 @@
   var guitarShapeIndex = 0;
   var guitarOriginalChord = '';
   var guitarReadingAnchor = null;
+  var fullscreenReading = null;
   var songKeyMenuLabel = '';
 
   /* —— DOM —— */
@@ -2238,6 +2239,14 @@
     var anchor = preserveReading ? songReadingPosition() : null;
     var left = el.songBody.scrollLeft;
     var right = el.songBodyCol2.scrollLeft;
+    if (!active && anchor && fullscreenReading) {
+      // The larger viewport can clamp scroll on entry. Undo that only on axes
+      // where the reader is still at the position they landed on.
+      if (window.pageYOffset === fullscreenReading.landedY) anchor = fullscreenReading.anchor;
+      if (left === fullscreenReading.landedLeft) left = fullscreenReading.left;
+      if (right === fullscreenReading.landedRight) right = fullscreenReading.right;
+    }
+    fullscreenReading = null;
     if (active && !el.guitarPanel.hidden) {
       if (anchor && anchor.offset < anchor.lineHeight && guitarReadingAnchor) anchor = guitarReadingAnchor;
       setGuitarPanelOpen(false);
@@ -2257,6 +2266,16 @@
       el.songBody.scrollLeft = left;
       el.songBodyCol2.scrollLeft = right;
       restoreSongReadingPosition(anchor);
+      if (active) {
+        fullscreenReading = {
+          anchor: anchor,
+          left: left,
+          right: right,
+          landedY: window.pageYOffset,
+          landedLeft: el.songBody.scrollLeft,
+          landedRight: el.songBodyCol2.scrollLeft
+        };
+      }
     }
   }
 

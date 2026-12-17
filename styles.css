@@ -686,9 +686,15 @@ body[data-mode="import"] .header-list-chrome {
 }
 
 .song-fullscreen-bar .song-title-bar {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   min-width: 0;
   font-size: 1.5rem;
   line-height: 1.15;
+  max-height: 2.3em;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .btn-exit-song-fullscreen {
