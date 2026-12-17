@@ -67,6 +67,13 @@ test('uses the indicated bass for an inversion or a bass outside the chord', () 
   assertShapes(chord(0, '', 11), [0, 4, 7, 11]);
 });
 
+test('voices the F#m11 and D9 from a copied chart and their transposed equivalents', () => {
+  for (const shift of [0, 1]) {
+    assertShapes(chord(6 + shift, 'm11'), [6, 9, 4, 11].map((note) => (note + shift) % 12));
+    assertShapes(chord(2 + shift, '9'), [2, 6, 0, 4].map((note) => (note + shift) % 12));
+  }
+});
+
 test('does not silently substitute a different chord for an unknown formula', () => {
   assert.equal(guitar.harmony(chord(0, '123')), null);
   assert.deepEqual(guitar.voicings(chord(0, '123')), []);
