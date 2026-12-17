@@ -288,7 +288,7 @@
     tagFilter: '',
     tagFilterLabel: '',
     transposeMap: {},
-    ocrBusy: false,
+    importBusy: false,
     driveBusy: false,
     folderPickerStack: [],
     importMode: 'add',
@@ -297,7 +297,9 @@
 
   var tesseractLoadPromise = null;
   var activeOcrWorker = null;
+  var activePdfImport = null;
   var importSession = 0;
+  var driveImportRevision = 0;
   var tagStore;
   var visibleTags = Object.create(null);
   var tagDraft = null;
@@ -391,6 +393,9 @@
     el.importManualHint = document.getElementById('import-manual-hint');
     el.btnPickImage = document.getElementById('btn-pick-image');
     el.importFile = document.getElementById('import-file');
+    el.importPdfOption = document.getElementById('import-pdf-option');
+    el.btnPickPdf = document.getElementById('btn-pick-pdf');
+    el.importPdfFile = document.getElementById('import-pdf-file');
     el.importPreviewWrap = document.getElementById('import-preview-wrap');
     el.importPreview = document.getElementById('import-preview');
     el.importStatus = document.getElementById('import-status');
@@ -402,6 +407,7 @@
     el.btnImportCancel = document.getElementById('btn-import-cancel');
     el.btnImportCopy = document.getElementById('btn-import-copy');
     el.btnImportSave = document.getElementById('btn-import-save');
+    el.btnImportSaveDrive = document.getElementById('btn-import-save-drive');
     el.driveBar = document.getElementById('drive-bar');
     el.btnDriveMain = document.getElementById('btn-drive-main');
     el.btnDriveGear = document.getElementById('btn-drive-gear');
@@ -746,6 +752,7 @@
 
   function refreshDriveConnectionUi() {
     var api = driveApi();
+    refreshImportDriveOption();
     fillDriveConfigFields();
     if (!api) {
       setDriveStatus('Módulo Drive não carregou.', true);
@@ -1012,6 +1019,7 @@
     state.driveBusy = true;
     setDriveStatus('A sincronizar pasta Drive…', false);
     var folderId = api.getFolderId();
+    var importRevision = driveImportRevision;
     if (!skipTags) {
       syncTags();
     }
@@ -1020,6 +1028,10 @@
         if (api.getFolderId() !== folderId || !api.isConnected()) {
           state.driveBusy = false;
           return cifras;
+        }
+        if (importRevision !== driveImportRevision) {
+          // A listagem começou antes de um novo ficheiro ser criado no Drive.
+          return syncDriveFolder(true);
         }
         var syncAt = new Date().toISOString();
         if (!persistDriveCifras(cifras, syncAt)) {
@@ -2439,7 +2451,7 @@
     });
   }
 
-  /* —— Criação, OCR e edição —— */
+  /* —— Criação, extração e edição —— */
   function setImportStatus(msg, isError) {
     if (!el.importStatus) {
       return;
@@ -2468,19 +2480,43 @@
     }
   }
 
-  function updateImportFieldsVisibility(showOcrEditor) {
+  function updateImportFieldsVisibility(showExtractedEditor) {
     var adding = state.importMode === 'add';
-    var showFields = !adding || showOcrEditor;
+    var showFields = !adding || showExtractedEditor;
     el.importFields.hidden = !showFields;
     el.importSaveActions.hidden = !showFields;
-    el.importManualOption.hidden = !adding || showFields || state.ocrBusy;
+    el.importManualOption.hidden = !adding || showFields || state.importBusy;
+    refreshImportDriveOption();
+  }
+
+  function refreshImportDriveOption() {
+    var api = driveApi();
+    el.btnImportSaveDrive.hidden = !(state.importMode !== 'edit' &&
+      api && api.isConnected() && api.getFolderId() && navigator.onLine !== false);
+  }
+
+  function setImportBusy(busy) {
+    state.importBusy = busy;
+    el.btnPickImage.disabled = busy;
+    el.btnPickPdf.disabled = busy;
+    el.btnImportSave.disabled = busy;
+    el.btnImportSaveDrive.disabled = busy;
+  }
+
+  function setImportDriveSaving(saving) {
+    setImportBusy(saving);
+    el.btnImportBack.disabled = saving;
+    el.btnImportCancel.disabled = saving;
+    el.btnImportCopy.disabled = saving;
+    el.importArtist.readOnly = saving;
+    el.importTitle.readOnly = saving;
+    el.importContent.readOnly = saving;
   }
 
   function resetImportForm() {
     importSession += 1;
-    state.ocrBusy = false;
-    el.btnPickImage.disabled = false;
-    el.btnImportSave.disabled = false;
+    setImportBusy(false);
+    el.importPdfFile.value = '';
     if (el.importFile) {
       el.importFile.value = '';
     }
@@ -2510,6 +2546,7 @@
     var manual = mode === 'manual';
     el.importToolbarTitle.textContent = editing ? 'Editar cifra' : manual ? 'Criar cifra' : 'Adicionar cifra';
     el.importPickRow.hidden = mode !== 'add';
+    el.importPdfOption.hidden = mode !== 'add';
     el.importManualHint.hidden = !manual;
     el.importArtist.required = manual;
     el.importContent.placeholder = manual ? 'Escreve ou cola os acordes e a letra…' : 'Revê os acordes e o alinhamento da letra…';
@@ -2527,6 +2564,10 @@
     importSession += 1;
     state.editingId = null;
     terminateOcrWorker();
+    if (activePdfImport) {
+      activePdfImport.cancel();
+      activePdfImport = null;
+    }
     if (editId && findCifraById(editId)) {
       openSong(editId);
       return;
@@ -2736,118 +2777,140 @@
     return { artist: '', title: '' };
   }
 
-  function runOcrOnFile(file) {
-    if (state.importMode !== 'add' || state.ocrBusy) {
+  function recognizeCanvas(canvas, session, reportProgress) {
+    function checkSession() {
+      if (session !== importSession) {
+        throw new Error('Importação cancelada');
+      }
+    }
+    var ready = activeOcrWorker ? Promise.resolve(activeOcrWorker) :
+      loadTesseractScript().then(function (Tesseract) {
+        checkSession();
+        var base = tesseractVendorBase();
+        var worker = Tesseract.createWorker({
+          workerPath: base + 'worker.min.js',
+          langPath: base,
+          corePath: base + 'tesseract-core.wasm.js',
+          workerBlobURL: false,
+          logger: function (message) {
+            if (session === importSession && reportProgress && message && message.status) {
+              var pct = typeof message.progress === 'number'
+                ? ' (' + Math.round(message.progress * 100) + '%)'
+                : '';
+              setImportStatus(message.status + pct);
+            }
+          }
+        });
+        activeOcrWorker = worker;
+        return worker.load().then(function () {
+          checkSession();
+          return worker.loadLanguage(OCR_LANG);
+        }).then(function () {
+          checkSession();
+          return worker.initialize(OCR_LANG);
+        }).then(function () {
+          return worker;
+        }).catch(function (error) {
+          if (activeOcrWorker === worker) {
+            terminateOcrWorker();
+          }
+          throw error;
+        });
+      });
+
+    return ready.then(function (worker) {
+      checkSession();
+      return worker.recognize(canvas);
+    }).then(function (result) {
+      return normalizeOcrText(result && result.data ? result.data.text : '');
+    });
+  }
+
+  function runImportExtraction(file, pdf) {
+    if (state.importMode !== 'add' || state.importBusy) {
       return;
     }
-    state.ocrBusy = true;
-    var session = importSession;
-    el.importManualOption.hidden = true;
-    if (el.btnPickImage) {
-      el.btnPickImage.disabled = true;
-    }
-    if (el.btnImportSave) {
-      el.btnImportSave.disabled = true;
-    }
+    var session = ++importSession;
+    setImportBusy(true);
+    updateImportFieldsVisibility(false);
+    el.importPreviewWrap.hidden = true;
     clearImportFieldError();
-    setImportStatus('A preparar imagem…');
+    setImportStatus(pdf ? 'A preparar PDF…' : 'A preparar imagem…');
 
-    preprocessImageFile(file)
-      .then(function (prepared) {
-        if (session !== importSession) {
-          return null;
-        }
-        if (el.importPreview && prepared.previewUrl) {
-          el.importPreview.src = prepared.previewUrl;
-          el.importPreviewWrap.hidden = false;
-        }
-        setImportStatus('A carregar motor OCR…');
-        return loadTesseractScript().then(function (Tesseract) {
-          if (session !== importSession) {
-            return null;
+    var extraction;
+    if (pdf) {
+      activePdfImport = window.CifrasPdfImport.extract(file, {
+        progress: function (page, total, ocr) {
+          if (session === importSession) {
+            setImportStatus((ocr ? 'A reconhecer digitalização' : 'A extrair texto') +
+              ' · página ' + page + ' de ' + total + '…');
           }
-          return terminateOcrWorker().then(function () {
-            if (session !== importSession) {
-              return null;
-            }
-            var base = tesseractVendorBase();
-            var worker = Tesseract.createWorker({
-              workerPath: base + 'worker.min.js',
-              langPath: base,
-              corePath: base + 'tesseract-core.wasm.js',
-              workerBlobURL: false,
-              logger: function (m) {
-                if (session !== importSession || !m || !m.status) {
-                  return;
-                }
-                var pct = typeof m.progress === 'number'
-                  ? ' (' + Math.round(m.progress * 100) + '%)'
-                  : '';
-                setImportStatus(m.status + pct);
-              }
-            });
-            activeOcrWorker = worker;
-            setImportStatus('A inicializar OCR…');
-            return worker.load()
-              .then(function () {
-                return worker.loadLanguage(OCR_LANG);
-              })
-              .then(function () {
-                return worker.initialize(OCR_LANG);
-              })
-              .then(function () {
-                if (session === importSession) {
-                  setImportStatus('A extrair texto…');
-                }
-                return worker.recognize(prepared.canvas);
-              })
-              .then(function (result) {
-                if (session !== importSession) {
-                  return null;
-                }
-                var text = normalizeOcrText(result && result.data ? result.data.text : '');
-                el.importContent.value = text;
-                var guess = guessMetaFromContent(text);
-                if (guess.artist && !el.importArtist.value) {
-                  el.importArtist.value = guess.artist;
-                }
-                if (guess.title && !el.importTitle.value) {
-                  el.importTitle.value = guess.title;
-                }
-                setImportStatus(text
-                  ? 'OCR concluído. Revê e corrige o alinhamento antes de guardar.'
-                  : 'OCR sem texto. Podes colar ou escrever a cifra manualmente.');
-                updateImportFieldsVisibility(true);
-                return terminateOcrWorker();
-              });
-          });
-        });
-      })
-      .catch(function (err) {
-        if (session !== importSession) {
-          return null;
-        }
-        console.warn('OCR failed:', err);
-        setImportStatus(
-          (err && err.message ? err.message : 'Falha no OCR') +
-          '. Podes colar ou escrever a cifra manualmente.',
-          true
-        );
-        updateImportFieldsVisibility(true);
-        return terminateOcrWorker();
-      })
-      .then(function () {
-        if (session !== importSession) {
-          return;
-        }
-        state.ocrBusy = false;
-        if (el.btnPickImage) {
-          el.btnPickImage.disabled = false;
-        }
-        if (el.btnImportSave) {
-          el.btnImportSave.disabled = false;
+        },
+        recognize: function (canvas) {
+          return recognizeCanvas(canvas, session, false);
         }
       });
+      extraction = activePdfImport.result;
+    } else {
+      extraction = preprocessImageFile(file).then(function (prepared) {
+        if (session !== importSession) {
+          return {};
+        }
+        el.importPreview.src = prepared.previewUrl;
+        el.importPreviewWrap.hidden = false;
+        setImportStatus('A carregar motor OCR…');
+        return recognizeCanvas(prepared.canvas, session, true).then(function (text) {
+          return { text: text };
+        });
+      });
+    }
+
+    extraction.then(function (result) {
+      if (session !== importSession) {
+        return;
+      }
+      var text = result.text;
+      if (text) {
+        el.importContent.value = text;
+        var guess = guessMetaFromContent(text);
+        var filename = pdf ? file.name.replace(/\.pdf$/i, '') : '';
+        var fileMeta = guessMetaFromContent(filename);
+        if (pdf || !el.importArtist.value) {
+          el.importArtist.value = guess.artist || fileMeta.artist;
+        }
+        if (pdf || !el.importTitle.value) {
+          el.importTitle.value = guess.title || fileMeta.title || filename;
+        }
+      }
+      var failed = result.failedPages && result.failedPages.length;
+      if (failed) {
+        setImportStatus('Não foi possível extrair texto ' + (failed === 1 ? 'da página ' : 'das páginas ') +
+          result.failedPages.join(', ') + '. Podes completar a cifra no editor.', true);
+      } else {
+        setImportStatus(text
+          ? 'Texto extraído. Revê os acordes e o alinhamento antes de guardar.'
+          : 'Não foi encontrado texto. Podes colar ou escrever a cifra manualmente.');
+      }
+    }).catch(function (error) {
+      if (session !== importSession) {
+        return;
+      }
+      console.warn('Falha na extração:', error);
+      var message = pdf && error.name === 'PasswordException'
+        ? 'Este PDF está protegido. Escolhe uma cópia sem palavra-passe'
+        : pdf && error.name === 'InvalidPDFException'
+          ? 'O ficheiro não é um PDF válido'
+          : error.message || 'Não foi possível extrair o texto';
+      setImportStatus(message + '. Podes colar ou escrever a cifra manualmente.', true);
+    }).then(function () {
+      if (session !== importSession) {
+        return;
+      }
+      activePdfImport = null;
+      terminateOcrWorker();
+      setImportBusy(false);
+      updateImportFieldsVisibility(true);
+    });
   }
 
   function finishEditAndOpen(id) {
@@ -2989,7 +3052,66 @@
     });
   }
 
-  function saveImportedCifra() {
+  function saveImportedToDrive(artist, title, content) {
+    var api = driveApi();
+    var folderId = api && api.getFolderId();
+    if (!api || !api.isConnected() || !folderId || navigator.onLine === false) {
+      refreshImportDriveOption();
+      setImportStatus('O Drive não está disponível. Podes guardar a cifra localmente.', true);
+      return;
+    }
+
+    var filename = buildFilename(artist, title);
+    setImportDriveSaving(true);
+    setImportStatus('A guardar no Google Drive…');
+
+    api.uploadTxt({
+      folderId: folderId,
+      filename: filename,
+      content: buildTxtExport(artist, title, content),
+      createOnly: true
+    }).then(function (result) {
+      if (!result.id) {
+        throw new Error('O Drive não confirmou a criação do ficheiro.');
+      }
+      if (api.getFolderId() !== folderId || !api.isConnected()) {
+        setImportStatus('Cifra guardada no Drive. Volta a sincronizar a pasta de destino para a veres no catálogo.');
+        return;
+      }
+      var entry = {
+        id: 'drive-' + result.id,
+        artist: artist,
+        title: title,
+        filename: result.name || filename,
+        content: content,
+        source: 'drive',
+        driveFileId: result.id,
+        modifiedTime: new Date().toISOString()
+      };
+      var next = state.driveCifras.filter(function (cifra) {
+        return cifra.driveFileId !== result.id;
+      });
+      next.push(entry);
+      driveImportRevision += 1;
+      if (!persistDriveCifras(next, state.driveSyncAt)) {
+        applyDriveCifras(next, state.driveSyncAt);
+        window.alert('Cifra guardada no Drive, mas não foi possível guardá-la para consulta offline.');
+      }
+      openSong(entry.id);
+    }).catch(function (err) {
+      setImportStatus('Não foi possível guardar no Drive. ' +
+        (err && err.message ? err.message + ' ' : '') +
+        'O texto continua no editor e pode ser guardado localmente.', true);
+    }).finally(function () {
+      setImportDriveSaving(false);
+      refreshImportDriveOption();
+    });
+  }
+
+  function saveImportedCifra(toDrive) {
+    if (state.importBusy || (toDrive && state.importMode === 'edit')) {
+      return;
+    }
     var artist = el.importArtist.value.replace(/^\s+|\s+$/g, '');
     var title = el.importTitle.value.replace(/^\s+|\s+$/g, '');
     var content = el.importContent.value.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
@@ -3026,6 +3148,10 @@
       return;
     }
 
+    if (toDrive) {
+      saveImportedToDrive(artist, title, content);
+      return;
+    }
     var id = uniqueLocalId(artist, title);
     var entry = {
       id: id,
@@ -3146,7 +3272,11 @@
       }
     });
     window.addEventListener('online', syncTags);
+    window.addEventListener('online', refreshImportDriveOption);
+    window.addEventListener('offline', refreshImportDriveOption);
+    window.addEventListener('focus', refreshImportDriveOption);
     window.addEventListener('storage', function (ev) {
+      refreshImportDriveOption();
       if (ev.key === STORAGE_TAGS || ev.key === null) {
         refreshTags();
       }
@@ -3220,13 +3350,30 @@
         if (!files || !files.length) {
           return;
         }
-        runOcrOnFile(files[0]);
+        var file = files[0];
+        el.importFile.value = '';
+        runImportExtraction(file, false);
       });
     }
+    el.btnPickPdf.addEventListener('click', function () {
+      el.importPdfFile.click();
+    });
+    el.importPdfFile.addEventListener('change', function () {
+      var file = el.importPdfFile.files[0];
+      if (file) {
+        el.importPdfFile.value = '';
+        runImportExtraction(file, true);
+      }
+    });
     el.importForm.addEventListener('submit', function (ev) {
       ev.preventDefault();
       if (!el.importSaveActions.hidden && !el.btnImportSave.disabled) {
         saveImportedCifra();
+      }
+    });
+    el.btnImportSaveDrive.addEventListener('click', function () {
+      if (!el.importSaveActions.hidden && !el.btnImportSaveDrive.hidden) {
+        saveImportedCifra(true);
       }
     });
     el.importFields.addEventListener('input', function (ev) {

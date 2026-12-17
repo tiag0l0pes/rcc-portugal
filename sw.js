@@ -1,8 +1,8 @@
 /* Service Worker — Cifra Pocket (Safari iOS 12 compatible)
    Cache-first para app shell; network-first com fallback para cifras.json
-   Vendor Tesseract: cache-first on-demand (não no install, ficheiros grandes)
+   Vendor OCR/PDF: cache-first on-demand (não no install, ficheiros grandes)
 */
-var CACHE_VERSION = 'cifras-v29';
+var CACHE_VERSION = 'cifras-v31';
 var SHELL_CACHE = CACHE_VERSION + '-shell';
 /* Uma atualização visual não invalida a biblioteca nem o OCR já guardados. */
 var DATA_CACHE = 'cifras-v19-data';
@@ -12,9 +12,10 @@ var SHELL_ASSETS = [
   './',
   './index.html',
   './styles.css?v=29',
-  './app.js?v=29',
+  './app.js?v=31',
+  './pdf-import.js?v=30',
   './tags.js?v=25',
-  './drive.js?v=25',
+  './drive.js?v=31',
   './drive.js',
   './drive-config.js',
   './oauth-callback.html',
@@ -72,10 +73,9 @@ function isCifrasRequest(url) {
 function isVendorRequest(url) {
   try {
     var u = new URL(url);
-    return u.pathname.indexOf('/vendor/tesseract/') !== -1 ||
-      u.pathname.indexOf('vendor/tesseract/') !== -1;
+    return u.origin === self.location.origin && /\/vendor\/(tesseract|pdfjs)\//.test(u.pathname);
   } catch (e) {
-    return url.indexOf('vendor/tesseract/') !== -1;
+    return false;
   }
 }
 
@@ -93,6 +93,9 @@ self.addEventListener('fetch', function (event) {
   }
 
   var url = request.url;
+  if (new URL(url).origin !== self.location.origin) {
+    return;
+  }
 
   /* cifras.json — network-first, fallback cache */
   if (isCifrasRequest(url)) {
@@ -122,7 +125,7 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  /* Vendor Tesseract — cache-first (on-demand) */
+  /* Motores de extração — cache-first (on-demand) */
   if (isVendorRequest(url)) {
     event.respondWith(
       caches.open(VENDOR_CACHE).then(function (cache) {
@@ -132,7 +135,9 @@ self.addEventListener('fetch', function (event) {
           }
           return fetch(request).then(function (response) {
             if (response && response.ok) {
-              cache.put(request, response.clone());
+              return cache.put(request, response.clone()).catch(function () {}).then(function () {
+                return response;
+              });
             }
             return response;
           });
@@ -173,7 +178,7 @@ self.addEventListener('fetch', function (event) {
         }
         return response;
       }).catch(function () {
-        return caches.match('./index.html');
+        return Response.error();
       });
     })
   );
