@@ -335,7 +335,7 @@
   var tagFacets = [];
   var guitarShapes = [];
   var guitarShapeIndex = 0;
-  var guitarChordIndex = 0;
+  var guitarOriginalChord = '';
   var guitarReadingScroll = 0;
 
   /* —— DOM —— */
@@ -1397,6 +1397,9 @@
   }
 
   function transposeChordText(text, semitones, useFlats) {
+    if (semitones === 0) {
+      return text;
+    }
     var parsed = parseChord(text);
     if (!parsed) {
       return text;
@@ -1555,25 +1558,14 @@
     return resultState.text;
   }
 
-  function transposeSongContent(content, semitones) {
-    if (!content) {
-      return '';
-    }
+  function transposeSongLines(lines, semitones) {
     if (semitones === 0) {
-      return content;
+      return lines;
     }
     var useFlats = preferFlats(semitones);
-    var lines = content.split('\n');
-    var out = [];
-    var i;
-    for (i = 0; i < lines.length; i++) {
-      if (isChordLine(lines[i])) {
-        out.push(transposeChordLine(lines[i], semitones, useFlats));
-      } else {
-        out.push(lines[i]);
-      }
-    }
-    return out.join('\n');
+    return lines.map(function (line) {
+      return isChordLine(line) ? transposeChordLine(line, semitones, useFlats) : line;
+    });
   }
 
   /* —— Fonte —— */
@@ -2100,27 +2092,30 @@
     }
   }
 
-  function updateGuitarChoices(lines) {
-    var chords = collectSongChords(lines);
-    guitarChordIndex = Math.max(0, Math.min(guitarChordIndex, chords.length - 1));
+  function updateGuitarChoices(originalLines, semitones) {
+    var useFlats = preferFlats(semitones);
+    var song = window.CifrasGuitar.songChoices(collectSongChords(originalLines), function (original) {
+      return transposeChordText(original, semitones, useFlats);
+    }, guitarOriginalChord);
+    guitarOriginalChord = song.selectedOriginal;
     el.guitarChoices.textContent = '';
-    chords.forEach(function (chord, index) {
+    song.choices.forEach(function (choice) {
       var button = document.createElement('button');
       button.type = 'button';
       button.className = 'btn btn-compact';
-      button.textContent = chord;
-      button.setAttribute('aria-pressed', index === guitarChordIndex ? 'true' : 'false');
+      button.textContent = choice.label;
+      button.setAttribute('aria-pressed', choice === song.selected ? 'true' : 'false');
       button.addEventListener('click', function () {
-        var previous = el.guitarChoices.children[guitarChordIndex];
+        var previous = el.guitarChoices.querySelector('[aria-pressed="true"]');
         if (previous === button) return;
-        previous.setAttribute('aria-pressed', 'false');
+        if (previous) previous.setAttribute('aria-pressed', 'false');
         button.setAttribute('aria-pressed', 'true');
-        guitarChordIndex = index;
-        showGuitarChord(chord);
+        guitarOriginalChord = choice.original;
+        showGuitarChord(choice.label);
       });
       el.guitarChoices.appendChild(button);
     });
-    showGuitarChord(chords[guitarChordIndex] || '');
+    showGuitarChord(song.selected ? song.selected.label : '');
   }
 
   function setGuitarPanelOpen(open) {
@@ -2138,7 +2133,7 @@
     if (!cifra) return;
     guitarReadingScroll = window.pageYOffset;
     setGuitarPanelOpen(true);
-    updateGuitarChoices(transposeSongContent(getSheetContent(cifra), state.transpose).split('\n'));
+    updateGuitarChoices(getSheetContent(cifra).split('\n'), state.transpose);
     if (guitarReadingScroll) window.scrollTo(0, 0);
   }
 
@@ -2150,9 +2145,9 @@
       el.songBodyCol2.hidden = true;
       return;
     }
-    var content = transposeSongContent(getSheetContent(cifra), state.transpose);
-    var lines = content.split('\n');
-    if (!el.guitarPanel.hidden) updateGuitarChoices(lines);
+    var originalLines = getSheetContent(cifra).split('\n');
+    var lines = transposeSongLines(originalLines, state.transpose);
+    if (!el.guitarPanel.hidden) updateGuitarChoices(originalLines, state.transpose);
 
     if (state.twoColumns) {
       var splitAt = findColumnSplitIndex(lines);
@@ -2217,7 +2212,7 @@
     setAppMode('song');
     closeSongMorePanel();
     setGuitarPanelOpen(false);
-    guitarChordIndex = 0;
+    guitarOriginalChord = '';
     el.guitarChoices.textContent = '';
 
     el.listToolbar.hidden = true;

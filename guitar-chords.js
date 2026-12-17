@@ -202,7 +202,28 @@
     return fretLists;
   }
 
-  var api = { tuning: TUNING, harmony: harmony, voicings: voicings };
+  function songChoices(originalChords, displayChord, selectedOriginal) {
+    var choices = [];
+    var byLabel = Object.create(null);
+    var selected;
+    /* A seleção segue o acorde original, mesmo quando C# e Db, por exemplo,
+       passam a ter o mesmo nome no novo tom e partilham um botão. */
+    originalChords.forEach(function (original) {
+      var label = displayChord(original);
+      if (!byLabel[label]) {
+        byLabel[label] = { original: original, label: label };
+        choices.push(byLabel[label]);
+      }
+      if (original === selectedOriginal) selected = byLabel[label];
+    });
+    if (!selected) {
+      selected = choices[0];
+      selectedOriginal = selected ? selected.original : '';
+    }
+    return { choices: choices, selected: selected, selectedOriginal: selectedOriginal };
+  }
+
+  var api = { tuning: TUNING, harmony: harmony, voicings: voicings, songChoices: songChoices };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CifrasGuitar = api;
 }(typeof window !== 'undefined' ? window : this));
