@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.json?v=23">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png?v=23">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=23">
-  <link rel="stylesheet" href="./styles.css?v=32">
+  <link rel="stylesheet" href="./styles.css?v=34">
 </head>
 <body data-mode="list">
   <header id="app-header" class="app-header">
@@ -159,6 +159,7 @@
         <div class="control-group layout-group" role="group" aria-label="Disposição">
           <button type="button" id="btn-columns" class="btn btn-compact" title="Alternar duas colunas" aria-label="Alternar duas colunas" aria-pressed="false">Colunas</button>
         </div>
+        <button type="button" id="btn-guitar" class="btn btn-compact" aria-expanded="false" aria-controls="guitar-panel">Acordes</button>
       </div>
       </div>
     </div>
@@ -206,6 +207,23 @@
 
     <section id="view-song" class="view view-song" hidden>
       <ul id="song-tags" class="song-tags" aria-label="Tags da cifra" hidden></ul>
+      <section id="guitar-panel" class="guitar-panel" aria-labelledby="guitar-title" hidden>
+        <div class="guitar-controls">
+          <h2 id="guitar-title">Acordes na guitarra</h2>
+          <p class="guitar-tuning">Afinação padrão · Mi Lá Ré Sol Si Mi</p>
+          <div id="guitar-choices" class="guitar-choices" role="group" aria-label="Acordes nesta cifra"></div>
+          <p id="guitar-status" class="import-status" aria-live="polite"></p>
+        </div>
+        <div id="guitar-diagram" class="guitar-diagram" hidden>
+          <div class="guitar-diagram-heading">
+            <strong id="guitar-diagram-title"></strong>
+            <span id="guitar-position" aria-live="polite"></span>
+          </div>
+          <svg id="guitar-diagram-drawing" viewBox="0 0 174 158" width="174" height="158" role="img"></svg>
+          <p class="guitar-legend">× não tocar · ○ corda solta</p>
+          <button type="button" id="btn-guitar-next" class="btn btn-compact" hidden>Outra posição</button>
+        </div>
+      </section>
       <div id="song-body-wrap" class="song-body-wrap">
         <pre id="song-body" class="song-body" tabindex="0" aria-label="Cifra"></pre>
         <pre id="song-body-col2" class="song-body song-body-col2" tabindex="0" aria-label="Segunda coluna da cifra" hidden></pre>
@@ -303,8 +321,9 @@
   <script src="./drive.js?v=31"></script>
   <script src="./tags.js?v=25"></script>
   <script src="./pdf-import.js?v=30"></script>
+  <script src="./guitar-chords.js?v=33"></script>
   <!-- GIS pré-carregado para o popup de Ligar Drive não ser bloqueado no Chrome -->
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="./app.js?v=32"></script>
+  <script src="./app.js?v=34"></script>
 </body>
 </html>

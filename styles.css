@@ -708,6 +708,15 @@ body[data-mode="import"] .header-list-chrome {
   align-items: center;
 }
 
+#btn-guitar {
+  margin-left: 8px;
+}
+
+#btn-guitar[aria-expanded="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
 .control-group {
   display: -webkit-flex;
   display: flex;
@@ -1344,6 +1353,97 @@ body[data-mode="import"] .header-list-chrome {
 .song-body .song-reference {
   color: var(--chord);
   white-space: normal;
+}
+
+.guitar-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  margin-bottom: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  background: var(--bg-list);
+}
+
+.guitar-controls {
+  flex: 1 1 225px;
+  min-width: 0;
+  padding-right: 12px;
+}
+
+.guitar-controls h2 {
+  margin: 0 0 4px;
+  font-size: 1.0625rem;
+}
+
+.guitar-tuning {
+  margin: 0 0 12px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.guitar-choices {
+  display: flex;
+  flex-wrap: wrap;
+  max-height: 158px;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.guitar-choices .btn {
+  margin: 3px 6px 3px 2px;
+  font-family: var(--font-mono);
+  overflow-wrap: break-word;
+  max-width: calc(100% - 8px);
+}
+
+.guitar-choices .btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.guitar-diagram {
+  flex: 0 1 215px;
+  min-width: 0;
+}
+
+.guitar-diagram-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+#guitar-diagram-title {
+  margin-right: 8px;
+  overflow-wrap: break-word;
+  font-family: var(--font-mono);
+}
+
+#guitar-position,
+.guitar-legend {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+#guitar-diagram-drawing {
+  display: block;
+  max-width: 100%;
+  font: 12px var(--font-mono);
+  color: var(--text-muted);
+}
+
+#guitar-diagram-drawing text {
+  fill: currentColor;
+}
+
+.guitar-fret-dot {
+  fill: var(--chord);
+}
+
+.guitar-legend {
+  margin: 0 0 6px;
 }
 
 /* —— Import / OCR —— */
