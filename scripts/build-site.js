@@ -16,6 +16,7 @@ var STATIC_FILES = [
   'index.html',
   'styles.css',
   'app.js',
+  'guitar-chords.js',
   'pdf-import.js',
   'tags.js',
   'drive.js',

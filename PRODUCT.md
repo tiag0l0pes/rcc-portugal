@@ -22,7 +22,7 @@ Secondary: the same people may sync or edit repertoire from a phone or another t
 **Quiet stage utility.** Dark, calm, minimal chrome while playing. Setup (sync, Drive, OCR) stays secondary to find → open → read. No marketing voice; musician Portuguese over developer jargon.
 
 ## Primary flows
-1. **Play:** Find a song → open → transpose / font / columns → read chords aligned to lyrics.
+1. **Play:** Find a song → open → transpose / font / columns → read chords aligned to lyrics. «Acordes» opens a guitar reference on demand, with diagrams for the current transposition and a lookup for other chords. Shapes are generated locally for standard tuning and work offline.
 2. **Stay offline:** Sync repo (and Drive when linked) so the library works without network.
 3. **Add / edit:** Create a cifra manually or extract it from a photo or PDF, review the result, and save it locally or directly to the selected Drive folder when connected. Only the reviewed `.txt` is sent to Drive; a file with the same name is not overwritten. A PDF uses its text layer when available and OCR for scanned pages. Extraction engines and their resources are cached as they are used online; saved cifras are available offline independently of those caches. Local and Drive cifras can be edited.
 4. **Organise:** Add multiple tags via «Mais opções → Editar tags» on any cifra, then filter the library by tag alongside search and source.
