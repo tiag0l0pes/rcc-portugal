@@ -609,8 +609,7 @@ body[data-mode="import"] .header-list-chrome {
   font-size: 0.875rem;
 }
 
-.source-filter-control,
-.guitar-select-control {
+.source-filter-control {
   position: relative;
 }
 
@@ -625,8 +624,7 @@ body[data-mode="import"] .header-list-chrome {
   color: var(--accent);
 }
 
-.source-filter-control .icon,
-.guitar-select-control .icon {
+.source-filter-control .icon {
   position: absolute;
   top: 50%;
   right: 8px;
@@ -1385,32 +1383,25 @@ body[data-mode="import"] .header-list-chrome {
   font-size: 0.8125rem;
 }
 
-.guitar-controls label {
-  display: block;
-  margin-bottom: 4px;
-  color: var(--text-muted);
-  font-size: 0.875rem;
-}
-
-.guitar-select-control select {
-  padding-right: 32px;
-}
-
-.guitar-select-control .icon {
-  color: var(--text-muted);
-}
-
-.guitar-search {
+.guitar-choices {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  max-height: 158px;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
-.guitar-search input {
-  min-width: 0;
+.guitar-choices .btn {
+  margin: 3px 6px 3px 2px;
+  font-family: var(--font-mono);
+  overflow-wrap: break-word;
+  max-width: calc(100% - 8px);
 }
 
-.guitar-search .btn {
-  margin-left: 8px;
+.guitar-choices .btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .guitar-diagram {

@@ -335,7 +335,7 @@
   var tagFacets = [];
   var guitarShapes = [];
   var guitarShapeIndex = 0;
-  var guitarLookup = false;
+  var guitarChordIndex = 0;
   var guitarReadingScroll = 0;
 
   /* —— DOM —— */
@@ -415,9 +415,7 @@
     el.songBodyWrap = document.getElementById('song-body-wrap');
     el.btnGuitar = document.getElementById('btn-guitar');
     el.guitarPanel = document.getElementById('guitar-panel');
-    el.guitarSelect = document.getElementById('guitar-select');
-    el.guitarForm = document.getElementById('guitar-form');
-    el.guitarInput = document.getElementById('guitar-input');
+    el.guitarChoices = document.getElementById('guitar-choices');
     el.guitarStatus = document.getElementById('guitar-status');
     el.guitarDiagram = document.getElementById('guitar-diagram');
     el.guitarDiagramTitle = document.getElementById('guitar-diagram-title');
@@ -2007,13 +2005,23 @@
     var chords = [];
     lines.forEach(function (line) {
       if (/^\s*Tom:/i.test(line) || !isChordLine(line)) return;
-      line.trim().split(/\s+/).forEach(function (token) {
+      var found = [];
+      var complete = line.replace(/\[[^\]]+\]/g, ' ')
+        .replace(/^\s*(Intro|Verse|Chorus|Ponte|Solo|Outro|Bridge|Refr[aã]o|Estrofe)\b\s*:?\s*/i, '')
+        .trim().split(/\s+/).every(function (token) {
+        if (!token || /^(?:[|:]+|\(?\d+[x×]\)?[:]?)$/.test(token)) return true;
+        var allChords = true;
         forEachChordSegment(token, function (chord) {
-          if (!seen[chord] && isChordTokenText(chord)) {
-            seen[chord] = true;
-            chords.push(chord);
-          }
+          if (isChordTokenText(chord)) found.push(chord);
+          else if (chord) allChords = false;
         });
+        return allChords;
+      });
+      if (!complete) return;
+      found.forEach(function (chord) {
+        if (seen[chord]) return;
+        seen[chord] = true;
+        chords.push(chord);
       });
     });
     return chords;
@@ -2073,9 +2081,9 @@
     guitarShapeIndex = 0;
     el.guitarDiagram.hidden = !guitarShapes.length;
     el.guitarStatus.textContent = guitarShapes.length ? '' : !label
-      ? 'Escolhe ou escreve um acorde para veres como se toca.'
+      ? 'Não foram encontrados acordes nesta cifra.'
       : !window.CifrasGuitar.harmony(parsed)
-        ? 'Não reconheci «' + label + '». Experimenta Dó, F#m7, G9 ou C/E.'
+        ? 'A notação de «' + label + '» não é reconhecida.'
         : 'Não encontrei uma posição tocável para «' + label + '» na afinação padrão.';
     if (guitarShapes.length) {
       el.guitarDiagramTitle.textContent = label;
@@ -2084,24 +2092,26 @@
   }
 
   function updateGuitarChoices(lines) {
-    var selected = el.guitarSelect.selectedIndex;
     var chords = collectSongChords(lines);
-    el.guitarSelect.textContent = '';
-    var placeholder = document.createElement('option');
-    placeholder.disabled = true;
-    placeholder.value = '';
-    placeholder.textContent = chords.length ? 'Escolher acorde da cifra' : 'Sem acordes detetados';
-    el.guitarSelect.appendChild(placeholder);
-    chords.forEach(function (chord) {
-      var option = document.createElement('option');
-      option.value = chord;
-      option.textContent = chord;
-      el.guitarSelect.appendChild(option);
+    guitarChordIndex = Math.max(0, Math.min(guitarChordIndex, chords.length - 1));
+    el.guitarChoices.textContent = '';
+    chords.forEach(function (chord, index) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-compact';
+      button.textContent = chord;
+      button.setAttribute('aria-pressed', index === guitarChordIndex ? 'true' : 'false');
+      button.addEventListener('click', function () {
+        var previous = el.guitarChoices.children[guitarChordIndex];
+        if (previous === button) return;
+        previous.setAttribute('aria-pressed', 'false');
+        button.setAttribute('aria-pressed', 'true');
+        guitarChordIndex = index;
+        showGuitarChord(chord);
+      });
+      el.guitarChoices.appendChild(button);
     });
-    el.guitarSelect.disabled = !chords.length;
-    el.guitarSelect.selectedIndex = !chords.length || guitarLookup ? 0 :
-      Math.max(1, Math.min(selected, chords.length));
-    if (!guitarLookup) showGuitarChord(el.guitarSelect.value);
+    showGuitarChord(chords[guitarChordIndex] || '');
   }
 
   function setGuitarPanelOpen(open) {
@@ -2198,9 +2208,8 @@
     setAppMode('song');
     closeSongMorePanel();
     setGuitarPanelOpen(false);
-    guitarLookup = false;
-    el.guitarInput.value = '';
-    el.guitarSelect.textContent = '';
+    guitarChordIndex = 0;
+    el.guitarChoices.textContent = '';
 
     el.listToolbar.hidden = true;
     el.songToolbar.hidden = false;
@@ -3476,21 +3485,6 @@
     });
     el.btnColumns.addEventListener('click', toggleTwoColumns);
     el.btnGuitar.addEventListener('click', toggleGuitarPanel);
-    el.guitarSelect.addEventListener('change', function () {
-      guitarLookup = false;
-      el.guitarInput.value = '';
-      showGuitarChord(el.guitarSelect.value);
-    });
-    el.guitarForm.addEventListener('submit', function (ev) {
-      ev.preventDefault();
-      var label = el.guitarInput.value.trim().normalize('NFC');
-      if (label.charAt(0) === '(' && closingParen(label, 0) === label.length - 1) label = label.slice(1, -1);
-      label = label.charAt(0).toUpperCase() + label.slice(1);
-      guitarLookup = !!label;
-      if (guitarLookup) el.guitarSelect.selectedIndex = 0;
-      else if (el.guitarSelect.selectedIndex < 1 && el.guitarSelect.options.length > 1) el.guitarSelect.selectedIndex = 1;
-      showGuitarChord(label || el.guitarSelect.value);
-    });
     el.btnGuitarNext.addEventListener('click', function () {
       guitarShapeIndex = (guitarShapeIndex + 1) % guitarShapes.length;
       drawGuitarPosition();
