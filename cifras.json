@@ -1,16 +1,30 @@
 [
   {
-    "id": "amalia-rodrigues-estranha-forma-de-vida",
-    "artist": "Amália Rodrigues",
-    "title": "Estranha Forma de Vida",
-    "filename": "Amália Rodrigues - Estranha Forma de Vida.txt",
-    "content": "Amália Rodrigues - Estranha Forma de Vida\n\nTom: Dm\n\n[Intro]\nDm    A7/C#   Bb    A7\nDm    Gm      A7    Dm\n\n[Estrofe]\nDm              A7/C#\nFoi por vontade de Deus\nBb                A7\nQue eu vivo nesta ansiedade\nDm              Gm\nDe todos sou diferente\nA7                Dm\nIsto é até exagero\n\n[Estrofe]\nDm              A7/C#\nEsta espécie de nexo\nBb                F/A\nQue há em mim não sei explicar\nGm              A7\nÉ uma estranha forma de vida\nDm              A7\nQue o meu coração tem\n\n[Refrão]\nBb              F/A\nO dia em que eu nasci\nGm              A7\nNão foi um dia feliz\nDm              Bb\nHouve alguém que não quis\nA7              Dm\nQue eu viesse para o mundo\n\n[Ponte]\nGm              D/F#\nE desde então, jurou\nBb              A7\nQue eu havia de chorar\nDm              Gm\nQue eu havia de sofrer\nA7              Dm\nSem nunca me contentar\n"
+    "id": "musicas-catolicas-poe-tua-mao",
+    "artist": "Músicas Católicas",
+    "title": "Põe Tua Mão",
+    "filename": "Músicas Católicas - Põe Tua Mão.txt",
+    "content": "Músicas Católicas - Põe Tua Mão\n\nTom: A\nO original indica D, mas apresenta os acordes em A.\nPara tocar em D, transpõe +5 semitons.\n\n[Refrão]\nA    E7\nBm   E7\nA    E7\nA    Em\nA    D    Dm\nA    E7\nA    E7\n\n[Início da estrofe]\nA    E7\n\nFonte: https://www.cifraclub.com.br/catolicas/poe-tua-mao/?keyShape=5\n"
   },
   {
-    "id": "zeca-afonso-grao-de-arroz",
-    "artist": "Zeca Afonso",
-    "title": "Grao de Arroz",
-    "filename": "Zeca Afonso - Grao de Arroz.txt",
-    "content": "Zeca Afonso - Grão de Arroz\n\nCapo 2\n\n[Intro]\nC     G/B   Am    F\nC     G     F     C\n\n[Estrofe]\n   C            G/B        Am         F\nNum grão de arroz cabe o mundo inteiro\n   C           G           F         C\nNum grão de arroz cabe o mundo inteiro\n   Am          Em/G        F         G\nE no teu olhar cabe o meu desejo\n   C           G/B         F         C\nE no teu olhar cabe o meu desejo\n\n[Refrão]\n   F           C/E         Dm         G7\nOlha o rio que passa e não volta atrás\n   F           C/E         Bb         G\nOlha o tempo que voa e não diz jamais\n   Am          Em          F          G\nFica ao meu lado enquanto houver canção\n   C           G/B         F          C\nFica ao meu lado enquanto houver canção\n\n[Ponte]\n   Dm          A/C#        Bb         F\nHá quem diga que o amor não tem remédio\n   Dm          A7          Bb         C\nHá quem diga que o amor não tem remédio\n"
+    "id": "padre-zezinho-amar-como-jesus-amou",
+    "artist": "Padre Zezinho",
+    "title": "Amar Como Jesus Amou",
+    "filename": "Padre Zezinho - Amar Como Jesus Amou.txt",
+    "content": "Padre Zezinho - Amar Como Jesus Amou\n\nTom: D\nSem capotraste\n\n[Estrofes 1 a 3]\nD    A7\nD    A7    D\nD7   G\nD    A7    D\n\n[Refrão]\nD7    G\nA7    D\nBm7   A7\nD\n\n[Final do refrão · 2×]\nD7    G\nA7    F#m7\nBm7   Em\nA7    D\n\n[Ordem]\nDepois de cada estrofe, toca o refrão\ne repete a parte final duas vezes.\n\nFonte: https://www.cifraclub.com.br/padre-zezinho/amar-como-jesus-amou/?keyShape=5\n"
+  },
+  {
+    "id": "padre-zezinho-oracao-pela-familia",
+    "artist": "Padre Zezinho",
+    "title": "Oração Pela Família",
+    "filename": "Padre Zezinho - Oração Pela Família.txt",
+    "content": "Padre Zezinho - Oração Pela Família\n\nTom: C\nVersão simplificada · sem capotraste\n\n[Intro]\nC    G    C\n\n[Estrofes 1 e 2]\nC    G    C    G    C\nG    C    G    C\n\n[Pré-refrão]\nC    Dm    G    C\nDm   C     G    C\n\n[Refrão · 2×]\nG\nAm   G     C\n\n[Ordem]\nIntro, estrofe 1, pré-refrão, refrão,\nestrofe 2, pré-refrão, refrão, final.\n\n[Final]\nF    G    C\nG    C\n\nFonte: https://www.cifraclub.com.br/padre-zezinho/oracao-pela-familia/simplificada.html?capo=0\n"
+  },
+  {
+    "id": "padre-zezinho-te-amarei-senhor",
+    "artist": "Padre Zezinho",
+    "title": "Te Amarei, Senhor",
+    "filename": "Padre Zezinho - Te Amarei, Senhor.txt",
+    "content": "Padre Zezinho - Te Amarei, Senhor\n\nTom: G\nSem capotraste\n\n[Intro]\nG\n\n[Estrofes 1 a 3]\nG    C    G\nG    Em   A7   D    D7\nG    C    G    Em\nAm   D    G\n\n[Refrão]\nD    G    Em\nAm\nD    G\n\n[Ordem]\nDepois de cada estrofe, toca o refrão.\n\nFonte: https://www.cifraclub.com.br/padre-zezinho/te-amarei-senhor/\n"
   }
 ]

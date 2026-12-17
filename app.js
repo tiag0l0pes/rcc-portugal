@@ -1651,8 +1651,12 @@
     for (i = 0; i < lines.length; i++) {
       var line = lines[i];
       var escaped = escapeHtml(line);
+      var source = /^Fonte: (https:\/\/www\.cifraclub\.com\.br\/[^\s]+)$/.exec(line);
       if (isChordLine(line)) {
         html.push('<span class="chord-line">' + escaped + '</span>');
+      } else if (source) {
+        html.push('<a class="song-reference" href="' + escapeHtml(source[1]) +
+          '" target="_blank" rel="noopener noreferrer">Abrir original no Cifra Club</a>');
       } else if (/^\[.+\]$/.test(line.trim())) {
         html.push('<span class="section-line">' + escaped + '</span>');
       } else {
