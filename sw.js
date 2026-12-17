@@ -2,7 +2,7 @@
    Cache-first para app shell; network-first com fallback para cifras.json
    Vendor OCR/PDF: cache-first on-demand (não no install, ficheiros grandes)
 */
-var CACHE_VERSION = 'cifras-v37';
+var CACHE_VERSION = 'cifras-v38';
 var SHELL_CACHE = CACHE_VERSION + '-shell';
 /* Uma atualização visual não invalida a biblioteca nem o OCR já guardados. */
 var DATA_CACHE = 'cifras-v19-data';
@@ -11,8 +11,9 @@ var VENDOR_CACHE = 'cifras-v19-vendor';
 var SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=37',
-  './app.js?v=37',
+  './styles.css?v=38',
+  './app.js?v=38',
+  './song-key.js?v=38',
   './guitar-chords.js?v=36',
   './pdf-import.js?v=30',
   './tags.js?v=25',

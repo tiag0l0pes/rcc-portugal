@@ -29,7 +29,7 @@ Aplicação web estática (PWA) alojada em GitHub Pages para consultar cifras de
 - **Motor de transposição:**
   - Suportar notação internacional (`C, D, E, F, G, A, B`) e portuguesa (`Do/Dó, Re/Ré, Mi, Fa/Fá, Sol, La/Lá, Si`), sustenidos (`#`) e bemóis (`b`), acordes menores (`m`, ex.: `Mim`, `Sim`), sétimas (`7`, `maj7`, `m7`), suspensos/aumentados/diminutos (`sus2`, `sus4`, `dim`, `aug`, `add9`, `6`, `9`, etc.), baixos invertidos (ex.: `C/G`, `Re/La`, `Bb/D`) e acordes entre parênteses (ex.: `(Sim) (Mim)La7`). A transposição preserva o idioma da raiz original (PT continua PT, EN continua EN).
   - Identificar apenas linhas que sejam efetivamente linhas de acordes (evitar alterar palavras da letra como "A", "E", "Do", "Sol" no meio do texto).
-  - Controlos de transposição ao alcance: `−1` / `−½`, indicador de deslocamento em semitons, botão `Original` e `+½` / `+1`. A barra fica fixa em baixo no telemóvel e junta-se aos controlos de leitura (`A−` / `A+` e `Colunas`) no cabeçalho do iPad.
+  - Controlos de transposição ao alcance: `−1` / `−½`, botão central com o tom atual e `+½` / `+1`. O botão central abre os 12 destinos, preserva a notação e o modo da cifra e assinala o tom `Original` dentro da grelha. Sem tom declarado, mostra o deslocamento e abre a ação `Voltar a 0`. A barra fica fixa em baixo no telemóvel e junta-se aos controlos de leitura (`A−` / `A+` e `Colunas`) no cabeçalho do iPad.
 
 ## Automação GitHub Actions
 - Workflow em `.github/workflows/deploy.yml` acionado em `push` para `main` (especialmente alterações em `cifras/**` ou ficheiros da app).
