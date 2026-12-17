@@ -673,13 +673,17 @@
     return createMultipartFile(folderId, filename, content, 'text/plain', driveFetch);
   }
 
-  function tagFiles(folderId, filename) {
+  function escapeDriveQueryValue(value) {
+    return value.replace(/[\\']/g, '\\$&');
+  }
+
+  function jsonFiles(folderId, filename) {
     var token = storageGet(LS_ACCESS);
     var v2 = 'https://www.googleapis.com/drive/v2/files/';
 
     function checkSession() {
       if (!tokenStillValid() || storageGet(LS_ACCESS) !== token || getFolderId() !== folderId) {
-        throw new Error('A ligação ou a pasta do Drive mudou. Volta a sincronizar as tags.');
+        throw new Error('A ligação ou a pasta do Drive mudou. Volta a sincronizar «' + filename + '».');
       }
     }
 
@@ -700,7 +704,7 @@
             storageRemove(LS_ACCESS);
             storageRemove(LS_EXPIRES);
           }
-          var err = new Error('Não foi possível sincronizar o ficheiro de tags (HTTP ' + res.status + ').');
+          var err = new Error('Não foi possível sincronizar «' + filename + '» (HTTP ' + res.status + ').');
           err.status = res.status;
           throw err;
         }
@@ -713,8 +717,8 @@
     }
 
     function find(key, pageToken, found) {
-      // Os IDs de pasta do Drive não contêm aspas; o nome é fixo na app.
-      var q = "'" + key + "' in parents and trashed = false and name = '" + filename + "'";
+      var q = "'" + escapeDriveQueryValue(key) + "' in parents and trashed = false and name = '" +
+        escapeDriveQueryValue(filename) + "'";
       var url = DRIVE_API + '/files?q=' + encodeURIComponent(q) +
         '&fields=nextPageToken,files(id)&pageSize=100&supportsAllDrives=true&includeItemsFromAllDrives=true';
       if (pageToken) {
@@ -747,7 +751,7 @@
             .then(function (meta) {
               if (!meta.etag || meta.title !== filename || (meta.labels && meta.labels.trashed) ||
                   !(meta.parents || []).some(function (parent) { return parent.id === key; })) {
-                throw new Error('O ficheiro de tags mudou de nome ou pasta, ou não permite uma atualização segura.');
+                throw new Error('O ficheiro «' + filename + '» mudou de nome ou pasta, ou não permite uma atualização segura.');
               }
               return request(DRIVE_API + '/files/' + id + '?alt=media&supportsAllDrives=true')
                 .then(function (res) { return res.text(); })
@@ -888,7 +892,7 @@
     listTxtFiles: listTxtFiles,
     downloadFile: downloadFile,
     uploadTxt: uploadTxt,
-    tagFiles: tagFiles,
+    jsonFiles: jsonFiles,
     syncFolderToCifras: syncFolderToCifras,
     fetchAccountEmail: function () {
       return ensureAccessToken().then(function (token) {
