@@ -58,6 +58,8 @@
   --focus: #083b25;
   --safe-top: 0px;
   --safe-bottom: 0px;
+  --safe-left: 0px;
+  --safe-right: 0px;
   --panel-shadow: 0 8px 24px rgba(27, 28, 26, 0.16);
   --radius-control: 10px;
   --radius-surface: 12px;
@@ -97,6 +99,8 @@ html[data-theme="dark"] {
   :root {
     --safe-top: env(safe-area-inset-top);
     --safe-bottom: env(safe-area-inset-bottom);
+    --safe-left: env(safe-area-inset-left);
+    --safe-right: env(safe-area-inset-right);
   }
 }
 
@@ -656,6 +660,52 @@ body[data-mode="import"] .header-list-chrome {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.btn-song-fullscreen,
+.btn-exit-song-fullscreen {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-song-fullscreen {
+  margin-left: 8px;
+  padding: 8px 10px;
+}
+
+.btn-song-fullscreen span {
+  display: none;
+}
+
+.song-fullscreen-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.song-fullscreen-bar .song-title-bar {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-width: 0;
+  font-size: 1.5rem;
+  line-height: 1.15;
+  max-height: 2.3em;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.btn-exit-song-fullscreen {
+  margin-left: 10px;
+  padding: 6px 10px;
+}
+
+.btn-exit-song-fullscreen .icon {
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
 }
 
 .import-toolbar .song-title-bar {
@@ -1450,6 +1500,30 @@ body[data-mode="import"] .header-list-chrome {
   white-space: normal;
 }
 
+body.is-song-fullscreen {
+  background: var(--bg-list);
+}
+
+body.is-song-fullscreen .app-header {
+  padding: calc(4px + var(--safe-top)) calc(var(--page-margin) + var(--safe-right))
+    4px calc(var(--page-margin) + var(--safe-left));
+}
+
+body[data-mode="song"].is-song-fullscreen .app-main {
+  max-width: 1100px;
+  padding: 12px calc(var(--page-margin) + var(--safe-right))
+    calc(20px + var(--safe-bottom)) calc(var(--page-margin) + var(--safe-left));
+}
+
+body.is-song-fullscreen .song-tags {
+  display: none;
+}
+
+body.is-song-fullscreen .song-body-wrap {
+  padding: 0;
+  border: 0;
+}
+
 .guitar-panel {
   display: flex;
   flex-wrap: wrap;
@@ -1806,6 +1880,11 @@ body[data-mode="import"] .header-list-chrome {
 
   .song-title-bar {
     font-size: 2.125rem;
+  }
+
+  .btn-song-fullscreen span {
+    display: inline;
+    margin-left: 6px;
   }
 
   .import-toolbar {
