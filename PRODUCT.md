@@ -33,6 +33,11 @@ Secondary: the same people may sync or edit repertoire from a phone or another t
 - Invalid files and duplicate files with the same name are left intact and reported in **Fontes**. To recover from duplicate files, reconcile their contents into one `cifra-pocket-tags.json` and move the other copies out of the selected folder.
 - Catalog entries and Drive files use stable source IDs. Tags on device-only cifras are still usable offline; syncing tags does not transfer the underlying local cifras to other devices.
 
+## Reading key and Drive
+- The last chosen key is restored when reopening a cifra, including when the choice is its original key. A chart without a declared key restores its relative semitone shift.
+- Preferences are saved offline and synced to `cifra-pocket-tons.json` in the selected Drive folder, independently of tags. Changing key never writes the `.txt`. Previous local choices are carried over, and the most recent dated choice wins for each cifra.
+- Reconnecting or syncing Drive reconciles the JSON. A received choice applies the next time the cifra opens, so the key does not change while someone is playing. Syncing a device-only cifra’s preference does not transfer its text.
+
 ## Success looks like
 - First viewport of the list is search + catalog, not an ops console.
 - Song view feels like a reader: transpose/font within thumb reach; sync/theme chrome gone.

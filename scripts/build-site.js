@@ -20,6 +20,7 @@ var STATIC_FILES = [
   'guitar-chords.js',
   'pdf-import.js',
   'tags.js',
+  'reading-keys.js',
   'drive.js',
   'drive-config.js',
   'oauth-callback.html',

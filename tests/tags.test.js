@@ -168,7 +168,7 @@ test('Drive transport uses v2 metadata ETag in the conditional media PUT and pro
       return responses.shift();
     }
   });
-  const files = window.CifrasDrive.tagFiles('pasta', name);
+  const files = window.CifrasDrive.jsonFiles('pasta', name);
   const existing = await files.read(await files.folderId());
   await assert.rejects(files.write('pasta', existing, body), { status: 412 });
   assert.match(new URL(calls[0].url).searchParams.get('q'), /name = 'cifra-pocket-tags\.json'/);

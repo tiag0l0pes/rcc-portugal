@@ -8,7 +8,8 @@
   var STORAGE_SYNC_AT = 'cifras_sync_at_v1';
   var STORAGE_DRIVE_SYNC_AT = 'cifras_drive_sync_at_v1';
   var STORAGE_THEME = 'cifras_theme_v1';
-  var STORAGE_TRANSPOSE = 'cifras_transpose_v1';
+  var LEGACY_TRANSPOSE = 'cifras_transpose_v1';
+  var readingKeys = window.CifrasReadingKeys;
   var STORAGE_FONT = 'cifras_font_v1';
   var STORAGE_COLUMNS = 'cifras_columns_v1';
   var STORAGE_TAGS = 'cifra-pocket-tags.json';
@@ -309,7 +310,6 @@
     sourceFilter: 'all',
     tagFilter: '',
     tagFilterLabel: '',
-    transposeMap: {},
     importBusy: false,
     driveBusy: false,
     folderPickerStack: [],
@@ -328,6 +328,11 @@
   var tagSyncPromise = null;
   var tagSyncQueued = false;
   var tagFacets = [];
+  var readingKeyStore;
+  var legacyTransposes;
+  var readingKeySyncTimer;
+  var readingKeySyncPromise;
+  var readingKeySyncQueued = false;
   var guitarShapes = [];
   var guitarShapeIndex = 0;
   var guitarOriginalChord = '';
@@ -376,6 +381,7 @@
     el.btnTagClose = document.getElementById('btn-tag-close');
     el.btnTagCancel = document.getElementById('btn-tag-cancel');
     el.tagsSyncStatus = document.getElementById('tags-sync-status');
+    el.readingKeyStatus = document.getElementById('reading-key-status');
     el.btnImport = document.getElementById('btn-import');
     el.btnBack = document.getElementById('btn-back');
     el.songTitleBar = document.getElementById('song-title');
@@ -716,6 +722,7 @@
 
   function refreshMergedCifras() {
     state.cifras = mergeCifras(state.repoCifras, state.driveCifras, state.localCifras);
+    migrateSavedTransposes();
     updateSyncStatus();
   }
 
@@ -1057,7 +1064,7 @@
     };
   }
 
-  function syncDriveFolder(skipTags) {
+  function syncDriveFolder(skipMetadata) {
     var api = driveApi();
     if (!api) {
       return Promise.reject(new Error('Módulo Drive não carregou.'));
@@ -1072,8 +1079,9 @@
     setDriveStatus('A sincronizar pasta Drive…', false);
     var folderId = api.getFolderId();
     var importRevision = driveImportRevision;
-    if (!skipTags) {
+    if (!skipMetadata) {
       syncTags();
+      syncReadingKeys();
     }
     return api.syncFolderToCifras(folderId, parseDriveFilename)
       .then(function (cifras) {
@@ -1105,12 +1113,12 @@
   }
 
   /* —— Tags —— */
-  function tagFolder() {
+  function metadataFolder() {
     var api = driveApi();
     return api ? api.getFolderId() : '';
   }
 
-  function cifraTagId(cifra, create) {
+  function cifraMetadataId(cifra, create) {
     if (isDriveCifra(cifra)) {
       return 'drive:' + (cifra.driveFileId || cifra.id.replace(/^drive-/, ''));
     }
@@ -1124,14 +1132,14 @@
     if (!device && create) {
       device = tags.newId();
       if (!storageSet(STORAGE_TAG_DEVICE, device)) {
-        throw new Error('Não foi possível guardar as tags neste dispositivo.');
+        throw new Error('Não foi possível guardar as preferências desta cifra neste dispositivo.');
       }
     }
     return device ? 'local:' + device + '/' + cifra.id : '';
   }
 
   function tagsFor(cifra) {
-    return visibleTags[cifraTagId(cifra)] || [];
+    return visibleTags[cifraMetadataId(cifra)] || [];
   }
 
   function renderSongTags(cifra) {
@@ -1250,7 +1258,7 @@
   }
 
   function refreshTags() {
-    visibleTags = tagStore.visible(tagFolder());
+    visibleTags = tagStore.visible(metadataFolder());
     if (state.view === 'list') {
       renderList();
     } else if (state.view === 'song') {
@@ -1265,7 +1273,7 @@
 
   function syncTags() {
     var api = driveApi();
-    var folder = tagFolder();
+    var folder = metadataFolder();
     if (!api || !api.isConnected() || !folder || navigator.onLine === false) {
       if (tagStore.hasPending(folder)) {
         tagStatus('Tags guardadas neste dispositivo. Serão sincronizadas quando ligares o Drive.');
@@ -1278,7 +1286,7 @@
     }
     tagStatus('A sincronizar tags…');
     tagSyncPromise = Promise.resolve().then(function () {
-      return tags.sync(tagStore, folder, api.tagFiles(folder, tags.FILE));
+      return tags.sync(tagStore, folder, api.jsonFiles(folder, tags.FILE));
     }).then(function () {
       tagStatus('Tags sincronizadas.');
     }).catch(function (error) {
@@ -1305,7 +1313,7 @@
     var known = libraryTagLabels();
     tagDraft = {
       cifra: cifra,
-      folder: tagStore.scopeFor(tagFolder()),
+      folder: tagStore.scopeFor(metadataFolder()),
       before: before,
       labels: before.slice(),
       known: Object.keys(known).map(function (key) { return known[key]; }).sort(function (a, b) {
@@ -1332,7 +1340,7 @@
     if (!tagDraft) {
       return;
     }
-    var folder = tagFolder();
+    var folder = metadataFolder();
     if (tagDraft.folder !== tagStore.scopeFor(folder)) {
       el.tagFormStatus.textContent = 'A pasta do Drive mudou. Fecha e volta a abrir as tags desta cifra.';
       return;
@@ -1340,7 +1348,7 @@
     var changed;
     try {
       var labels = tags.tidy(readTagInput().concat(tagDraft.labels));
-      changed = tagStore.edit(folder, cifraTagId(tagDraft.cifra, true), tagDraft.before, labels);
+      changed = tagStore.edit(folder, cifraMetadataId(tagDraft.cifra, true), tagDraft.before, labels);
     } catch (error) {
       el.tagFormStatus.textContent = error.message;
       return;
@@ -1353,41 +1361,98 @@
   }
 
   /* —— Transposição persistente por música —— */
-  function loadTransposeMap() {
-    var raw = storageGet(STORAGE_TRANSPOSE);
-    if (!raw) {
-      return {};
-    }
+  function loadLegacyTransposes() {
+    var result = Object.create(null);
     try {
-      var obj = JSON.parse(raw);
-      if (obj && typeof obj === 'object') {
-        return obj;
-      }
+      var obj = JSON.parse(storageGet(LEGACY_TRANSPOSE));
+      Object.keys(obj || {}).forEach(function (id) {
+        var shift = Number(obj[id]);
+        if (Number.isInteger(shift) && shift % 12) result[id] = shift % 12;
+      });
     } catch (e) {
-      /* ignore */
+      /* Uma preferência antiga inválida não impede abrir a cifra. */
     }
-    return {};
+    return result;
   }
 
-  function saveTransposeMap() {
-    storageSet(STORAGE_TRANSPOSE, JSON.stringify(state.transposeMap));
+  function keyForReading(cifra) {
+    return songKey.findDeclared(getSheetContent(cifra).split('\n', 8), parseChord);
   }
 
-  function getSavedTranspose(id) {
-    if (Object.prototype.hasOwnProperty.call(state.transposeMap, id)) {
-      var n = Number(state.transposeMap[id]);
-      return Number.isInteger(n) ? n % 12 : 0;
+  function migrateSavedTransposes() {
+    if (!Object.keys(legacyTransposes).length) return;
+    var entries = Object.create(null);
+    var matched = [];
+    try {
+      state.cifras.forEach(function (cifra) {
+        if (legacyTransposes[cifra.id]) {
+          entries[cifraMetadataId(cifra, true)] = readingKeys.choice(keyForReading(cifra), legacyTransposes[cifra.id], 0);
+          matched.push(cifra.id);
+        }
+      });
+      if (!matched.length) return;
+      // Sem data no formato antigo: preservar, mas não substituir escolhas datadas.
+      readingKeyStore.importLegacy(metadataFolder(), entries);
+      matched.forEach(function (id) { delete legacyTransposes[id]; });
+      storageSet(LEGACY_TRANSPOSE, JSON.stringify(legacyTransposes));
+      queueReadingKeySync();
+    } catch (error) {
+      readingKeyStatus(error.message, true);
     }
-    return 0;
   }
 
-  function setSavedTranspose(id, semitones) {
-    if (semitones === 0) {
-      delete state.transposeMap[id];
-    } else {
-      state.transposeMap[id] = semitones;
+  function getSavedTranspose(cifra) {
+    var entry = readingKeyStore.get(metadataFolder(), cifraMetadataId(cifra));
+    return entry ? readingKeys.shiftFor(entry, keyForReading(cifra)) : (legacyTransposes[cifra.id] || 0);
+  }
+
+  function readingKeyStatus(message, failed) {
+    el.readingKeyStatus.classList.toggle('is-error', !!failed);
+    el.readingKeyStatus.textContent = message;
+  }
+
+  function setSavedTranspose(cifra, semitones) {
+    try {
+      readingKeyStore.set(metadataFolder(), cifraMetadataId(cifra, true), keyForReading(cifra), semitones);
+      readingKeyStatus('Tom guardado neste dispositivo.');
+      queueReadingKeySync();
+    } catch (error) {
+      readingKeyStatus(error.message, true);
     }
-    saveTransposeMap();
+  }
+
+  function queueReadingKeySync() {
+    window.clearTimeout(readingKeySyncTimer);
+    readingKeySyncTimer = window.setTimeout(syncReadingKeys, 400);
+  }
+
+  function syncReadingKeys() {
+    window.clearTimeout(readingKeySyncTimer);
+    var api = driveApi();
+    var folder = metadataFolder();
+    if (!api || !api.isConnected() || !folder || navigator.onLine === false) return;
+    if (readingKeySyncPromise) {
+      readingKeySyncQueued = true;
+      return;
+    }
+    readingKeyStatus('A sincronizar tons…');
+    readingKeySyncPromise = Promise.resolve().then(function () {
+      return readingKeys.sync(readingKeyStore, folder, api.jsonFiles(folder, readingKeys.FILE));
+    }).then(function () {
+      if (metadataFolder() === folder) readingKeyStatus('Tons sincronizados.');
+      // A cópia recebida é usada na próxima abertura, sem mudar uma cifra em leitura.
+    }).catch(function (error) {
+      if (metadataFolder() === folder) {
+        readingKeyStatus(error.message + ' As escolhas locais foram mantidas.', true);
+      }
+      if (!api.isConnected()) refreshDriveConnectionUi();
+    }).then(function () {
+      readingKeySyncPromise = null;
+      if (readingKeySyncQueued) {
+        readingKeySyncQueued = false;
+        syncReadingKeys();
+      }
+    });
   }
 
   /* —— Motor de transposição —— */
@@ -2378,7 +2443,7 @@
     }
     state.view = 'song';
     state.currentId = id;
-    state.transpose = getSavedTranspose(id);
+    state.transpose = getSavedTranspose(cifra);
     setAppMode('song');
     closeSongMorePanel();
     setGuitarPanelOpen(false);
@@ -2440,11 +2505,12 @@
   }
 
   function setTranspose(semitones, restoreFocus) {
-    if (!state.currentId) {
+    var cifra = findCifraById(state.currentId);
+    if (!cifra) {
       return;
     }
     state.transpose = semitones || 0;
-    setSavedTranspose(state.currentId, state.transpose);
+    setSavedTranspose(cifra, state.transpose);
     renderSongBody(true);
     closeSongKeyPanel(restoreFocus);
   }
@@ -2467,7 +2533,7 @@
     }
   }
 
-  function syncOffline(skipTags) {
+  function syncOffline(skipMetadata) {
     if (el.btnSync.disabled) {
       return Promise.resolve();
     }
@@ -2513,7 +2579,7 @@
           return null;
         }
         setSyncStatus('A sincronizar o Google Drive…', 'working');
-        return syncDriveFolder(skipTags).then(function () {
+        return syncDriveFolder(skipMetadata).then(function () {
           updateSyncStatus();
         }).catch(function (driveErr) {
           setSyncStatus(state.repoStorageFailed
@@ -2689,8 +2755,6 @@
     }
     saveLocalCifras(next);
     refreshMergedCifras();
-    delete state.transposeMap[cifra.id];
-    saveTransposeMap();
     showList();
   }
 
@@ -3602,6 +3666,7 @@
       }
     });
     window.addEventListener('online', syncTags);
+    window.addEventListener('online', syncReadingKeys);
     window.addEventListener('online', refreshImportDriveOption);
     window.addEventListener('offline', refreshImportDriveOption);
     window.addEventListener('focus', refreshImportDriveOption);
@@ -3890,7 +3955,11 @@
     tagStore = tags.createStore(function () { return storageGet(STORAGE_TAGS); }, function (value) {
       return storageSet(STORAGE_TAGS, value);
     });
-    visibleTags = tagStore.visible(tagFolder());
+    readingKeyStore = readingKeys.createStore(function () { return storageGet(readingKeys.FILE); }, function (value) {
+      return storageSet(readingKeys.FILE, value);
+    });
+    legacyTransposes = loadLegacyTransposes();
+    visibleTags = tagStore.visible(metadataFolder());
     setAppMode('list');
 
     var savedTheme = storageGet(STORAGE_THEME);
@@ -3901,7 +3970,6 @@
 
     applyTwoColumns(storageGet(STORAGE_COLUMNS) === '1');
 
-    state.transposeMap = loadTransposeMap();
     state.localCifras = loadLocalCifras();
 
     var stored = loadCifrasFromStorage();
@@ -3928,6 +3996,7 @@
 
     /* Tentar sync automático na abertura (não bloqueia UI) */
     syncTags();
+    syncReadingKeys();
     syncOffline(true);
   }
 
