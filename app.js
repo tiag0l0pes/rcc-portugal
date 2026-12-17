@@ -14,6 +14,7 @@
   var STORAGE_TAGS = 'cifra-pocket-tags.json';
   var STORAGE_TAG_DEVICE = 'cifras_tag_device_v1';
   var tags = window.CifrasTags;
+  var songKey = window.CifrasSongKey;
   var CIFRAS_URL = './cifras.json';
   var TESSERACT_SCRIPT = './vendor/tesseract/tesseract.min.js';
   var OCR_LANG = 'por';
@@ -44,13 +45,6 @@
   };
 
   var CHORD_SUFFIX_PIECE_RE = /^(maj|min|dim|aug|sus|add|omit|no|alt|Maj|[mM0-9+°ºøΔb#♭♯-])/;
-
-  /* Preferir bemóis quando o deslocamento global sugere tons "bemóis"
-     (ex.: Bb, Eb, Ab, Db, Gb). Heurística: se o utilizador desceu tons,
-     preferir bemóis; se subiu, sustenidos. */
-  function preferFlats(semitones) {
-    return semitones < 0;
-  }
 
   function charEqualsIgnoreCase(ch, target) {
     if (!ch) {
@@ -337,6 +331,7 @@
   var guitarShapeIndex = 0;
   var guitarOriginalChord = '';
   var guitarReadingAnchor = null;
+  var songKeyMenuLabel = '';
 
   /* —— DOM —— */
   var el = {};
@@ -389,7 +384,13 @@
     el.btnUpHalf = document.getElementById('btn-up-half');
     el.btnUpFull = document.getElementById('btn-up-full');
     el.btnReset = document.getElementById('btn-reset');
+    el.btnSongKey = document.getElementById('btn-song-key');
+    el.songKeyPanel = document.getElementById('song-key-panel');
+    el.songKeyTitle = document.getElementById('song-key-title');
+    el.songKeyChoices = document.getElementById('song-key-choices');
+    el.songKeyUnknown = document.getElementById('song-key-unknown');
     el.transposeIndicator = document.getElementById('transpose-indicator');
+    el.transposeStatus = document.getElementById('transpose-status');
     el.btnFontDown = document.getElementById('btn-font-down');
     el.btnFontUp = document.getElementById('btn-font-up');
     el.btnColumns = document.getElementById('btn-columns');
@@ -473,6 +474,8 @@
 
   function setAppMode(mode) {
     document.body.setAttribute('data-mode', mode);
+    closeSongKeyPanel(false);
+    el.transposeStatus.textContent = '';
     if (mode !== 'list') {
       closeSourcesPanel();
       closeTagPicker();
@@ -1366,7 +1369,7 @@
   function getSavedTranspose(id) {
     if (Object.prototype.hasOwnProperty.call(state.transposeMap, id)) {
       var n = Number(state.transposeMap[id]);
-      return isNaN(n) ? 0 : n;
+      return Number.isInteger(n) ? n % 12 : 0;
     }
     return 0;
   }
@@ -1560,11 +1563,10 @@
     return resultState.text;
   }
 
-  function transposeSongLines(lines, semitones) {
+  function transposeSongLines(lines, semitones, useFlats) {
     if (semitones === 0) {
       return lines;
     }
-    var useFlats = preferFlats(semitones);
     return lines.map(function (line) {
       return isChordLine(line) ? transposeChordLine(line, semitones, useFlats) : line;
     });
@@ -1725,14 +1727,8 @@
   }
 
   function getDeclaredKey(content) {
-    var lines = normalizeSheetForReading(content).split('\n', 8);
-    for (var i = 0; i < lines.length; i++) {
-      var match = /^\s*Tom:\s*(\S+)\s*$/i.exec(lines[i]);
-      if (match && isChordTokenText(match[1])) {
-        return match[1];
-      }
-    }
-    return '';
+    var key = songKey.findDeclared(normalizeSheetForReading(content).split('\n', 8), parseChord);
+    return key ? key.label : '';
   }
 
   function getSourceBadgeClass(source) {
@@ -1980,11 +1976,84 @@
     return 'Deslocamento −' + String(abs) + ' ' + unit;
   }
 
-  function updateTransposeIndicator() {
-    el.transposeIndicator.textContent = formatTransposeLabel(state.transpose);
-    el.transposeIndicator.classList.toggle('is-shifted', state.transpose !== 0);
-    el.transposeIndicator.setAttribute('aria-label', formatTransposeAriaLabel(state.transpose));
-    el.transposeIndicator.setAttribute('title', formatTransposeAriaLabel(state.transpose));
+  function updateTransposeIndicator(key, useFlats, announce) {
+    var tone = key ? transposeChordText(key.label, state.transpose, useFlats) : '';
+    var displacement = formatTransposeAriaLabel(state.transpose);
+    var status = tone ? 'Tom atual: ' + tone : displacement + '. Tom não indicado';
+    el.transposeIndicator.textContent = tone ? 'Tom: ' + tone : formatTransposeLabel(state.transpose);
+    el.btnSongKey.classList.toggle('is-shifted', state.transpose !== 0);
+    el.btnSongKey.setAttribute('aria-label', status + '. ' + (tone ? 'Escolher tom' : 'Opções de transposição'));
+    el.btnSongKey.setAttribute('title', displacement);
+    if (announce) el.transposeStatus.textContent = status;
+  }
+
+  function closeSongKeyPanel(restoreFocus) {
+    if (el.songKeyPanel.hidden) return;
+    el.songKeyPanel.hidden = true;
+    el.btnSongKey.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) el.btnSongKey.focus();
+  }
+
+  function toggleSongKeyPanel(ev) {
+    if (!el.songKeyPanel.hidden) {
+      closeSongKeyPanel(true);
+      return;
+    }
+    var cifra = findCifraById(state.currentId);
+    if (!cifra) return;
+    var key = songKey.findDeclared(getSheetContent(cifra).split('\n', 8), parseChord);
+    songKeyMenuLabel = key ? key.label : '';
+    el.songKeyTitle.textContent = key ? 'Escolher tom' : 'Transposição';
+    el.songKeyChoices.textContent = '';
+    el.songKeyChoices.hidden = !key;
+    el.songKeyUnknown.hidden = !!key;
+    el.btnReset.hidden = !!key;
+    var focusTarget = el.btnReset;
+    if (key) {
+      songKey.choices(key, state.transpose, transposeChordText).forEach(function (choice) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn song-key-choice';
+        button.textContent = choice.label;
+        if (choice.original) button.classList.add('is-original');
+        button.setAttribute('aria-pressed', choice.current ? 'true' : 'false');
+        if (choice.original || choice.current) {
+          var mark = document.createElement('span');
+          mark.className = 'song-key-state';
+          mark.textContent = choice.original ? 'Original' : 'Atual';
+          button.appendChild(mark);
+          button.setAttribute('aria-label', choice.label + (choice.original ? ', original' : '') +
+            (choice.current ? ', atual' : ''));
+        }
+        button.addEventListener('click', function () {
+          setTranspose(choice.offset, true);
+        });
+        if (choice.current) focusTarget = button;
+        el.songKeyChoices.appendChild(button);
+      });
+    }
+    el.songKeyPanel.hidden = false;
+    el.btnSongKey.setAttribute('aria-expanded', 'true');
+    if (!ev.detail) focusTarget.focus();
+  }
+
+  function moveSongKeyFocus(ev) {
+    var options = Array.prototype.slice.call(el.songKeyChoices.children);
+    var index = options.indexOf(ev.target);
+    if (index < 0) return;
+    var columns = window.matchMedia('(max-width: 639px)').matches ? 4 : 6;
+    var next;
+    switch (ev.key) {
+      case 'ArrowLeft': next = index - 1; break;
+      case 'ArrowRight': next = index + 1; break;
+      case 'ArrowUp': next = index - columns; break;
+      case 'ArrowDown': next = index + columns; break;
+      case 'Home': next = 0; break;
+      case 'End': next = options.length - 1; break;
+      default: return;
+    }
+    ev.preventDefault();
+    if (options[next]) options[next].focus();
   }
 
   function getSheetContent(cifra) {
@@ -2094,8 +2163,7 @@
     }
   }
 
-  function updateGuitarChoices(originalLines, semitones) {
-    var useFlats = preferFlats(semitones);
+  function updateGuitarChoices(originalLines, semitones, useFlats) {
     var song = window.CifrasGuitar.songChoices(collectSongChords(originalLines), function (original) {
       return transposeChordText(original, semitones, useFlats);
     }, guitarOriginalChord);
@@ -2168,12 +2236,14 @@
     if (!cifra) return;
     guitarReadingAnchor = guitarReadingPosition();
     setGuitarPanelOpen(true);
-    updateGuitarChoices(getSheetContent(cifra).split('\n'), state.transpose);
+    var lines = getSheetContent(cifra).split('\n');
+    var key = songKey.findDeclared(lines, parseChord);
+    updateGuitarChoices(lines, state.transpose, songKey.preferFlats(key, state.transpose));
     var distance = el.guitarPanel.getBoundingClientRect().top - el.appHeader.getBoundingClientRect().bottom;
     if (distance < 0 || distance > 24) window.scrollBy(0, distance - 12);
   }
 
-  function renderSongBody() {
+  function renderSongBody(announce) {
     var cifra = findCifraById(state.currentId);
     if (!cifra) {
       el.songBody.textContent = '';
@@ -2182,8 +2252,14 @@
       return;
     }
     var originalLines = getSheetContent(cifra).split('\n');
-    var lines = transposeSongLines(originalLines, state.transpose);
-    if (!el.guitarPanel.hidden) updateGuitarChoices(originalLines, state.transpose);
+    var key = songKey.findDeclared(originalLines, parseChord);
+    var useFlats = songKey.preferFlats(key, state.transpose);
+    var lines = transposeSongLines(originalLines, state.transpose, useFlats);
+    updateTransposeIndicator(key, useFlats, announce);
+    if (!el.songKeyPanel.hidden && songKeyMenuLabel !== (key ? key.label : '')) {
+      closeSongKeyPanel(true);
+    }
+    if (!el.guitarPanel.hidden) updateGuitarChoices(originalLines, state.transpose, useFlats);
 
     if (state.twoColumns) {
       var splitAt = findColumnSplitIndex(lines);
@@ -2275,7 +2351,6 @@
     updateLocalActionsVisibility(cifra);
     renderSongTags(cifra);
 
-    updateTransposeIndicator();
     updateSongLayoutClass();
     renderSongBody();
     el.songTitleBar.focus();
@@ -2303,29 +2378,17 @@
   }
 
   function changeTranspose(delta) {
-    if (!state.currentId) {
-      return;
-    }
-    state.transpose = state.transpose + delta;
-    /* Normalizar para intervalo -11..+11 visualmente útil, mas permitir qualquer */
-    if (state.transpose > 11) {
-      state.transpose = state.transpose - 12;
-    } else if (state.transpose < -11) {
-      state.transpose = state.transpose + 12;
-    }
-    setSavedTranspose(state.currentId, state.transpose);
-    updateTransposeIndicator();
-    renderSongBody();
+    setTranspose((state.transpose + delta) % 12, false);
   }
 
-  function resetTranspose() {
+  function setTranspose(semitones, restoreFocus) {
     if (!state.currentId) {
       return;
     }
-    state.transpose = 0;
-    setSavedTranspose(state.currentId, 0);
-    updateTransposeIndicator();
-    renderSongBody();
+    state.transpose = semitones || 0;
+    setSavedTranspose(state.currentId, state.transpose);
+    renderSongBody(true);
+    closeSongKeyPanel(restoreFocus);
   }
 
   /* —— Sincronização —— */
@@ -3517,7 +3580,11 @@
     el.btnUpFull.addEventListener('click', function () {
       changeTranspose(2);
     });
-    el.btnReset.addEventListener('click', resetTranspose);
+    el.btnSongKey.addEventListener('click', toggleSongKeyPanel);
+    el.songKeyChoices.addEventListener('keydown', moveSongKeyFocus);
+    el.btnReset.addEventListener('click', function () {
+      setTranspose(0, true);
+    });
     el.btnFontDown.addEventListener('click', function () {
       applyFontSize(state.fontSize - FONT_STEP);
     });
@@ -3667,6 +3734,10 @@
     }
 
     document.addEventListener('click', function (ev) {
+      if (!el.songKeyPanel.hidden && !el.songKeyPanel.contains(ev.target) &&
+          !el.btnSongKey.contains(ev.target)) {
+        closeSongKeyPanel(false);
+      }
       if (!el.tagPicker.hidden && !el.tagFilterRow.contains(ev.target)) {
         closeTagPicker();
       }
@@ -3680,6 +3751,10 @@
       }
     });
     document.addEventListener('focus', function (ev) {
+      if (!el.songKeyPanel.hidden && !el.songKeyPanel.contains(ev.target) &&
+          !el.btnSongKey.contains(ev.target)) {
+        closeSongKeyPanel(false);
+      }
       if (!el.tagPicker.hidden && !el.tagFilterRow.contains(ev.target)) {
         closeTagPicker();
       }
@@ -3723,6 +3798,8 @@
       } else if (!el.songMorePanel.hidden) {
         closeSongMorePanel();
         el.btnSongMore.focus();
+      } else if (!el.songKeyPanel.hidden) {
+        closeSongKeyPanel(true);
       } else {
         return;
       }

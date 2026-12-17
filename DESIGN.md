@@ -171,7 +171,7 @@ Ritmo de 4/8 px, margens laterais de 16 px, e largura máxima de 900 px. A parti
 
 ## Elevation & Depth
 
-Cartões e folhas são planos em repouso. As sombras exteriores ficam nos painéis flutuantes de Fontes e Mais opções e no seletor modal de pastas do Drive. Os painéis não modais abrem sem deslocar a lista ou a folha. Os botões mudam de cor em `120ms ease-out`; a transição é desativada com a preferência por movimento reduzido.
+Cartões e folhas são planos em repouso. As sombras exteriores ficam nos painéis flutuantes de Fontes, Mais opções e Escolher tom e no seletor modal de pastas do Drive. Os painéis não modais abrem sem deslocar a lista ou a folha. Os botões mudam de cor em `120ms ease-out`; a transição é desativada com a preferência por movimento reduzido.
 
 ## Shapes
 
@@ -184,7 +184,8 @@ Cantos de 10 px nos botões e campos de edição, de 12 px na pesquisa, cartões
 - **Pesquisa e filtros:** lupa embutida e rótulo acessível. Os atalhos de tags vêm logo abaixo da pesquisa, antes do seletor secundário «Origem».
 - **Tags:** atalhos numa única linha, ordenados por utilização, com as contagens da pesquisa e origem atuais. «Mais tags» abre uma lista pesquisável. A tag ativa vem primeiro, tem fundo verde e usa `aria-pressed`; mantém-se visível mesmo a zero e não substitui o segundo atalho quando há espaço. O `×` limpa apenas a tag; se isso recuperar resultados, o estado vazio propõe «Limpar tag». Cápsulas discretas nos cartões e na cifra. «Editar tags» fica em Mais opções e abre um modal com remoção individual, sugestões de tags existentes e colagem de várias tags por vírgulas.
 - **Cartão de cifra:** título editorial, artista quando disponível e seta. Mostra o tom só se estiver declarado; nos restantes casos, mostra o ícone de nota. Drive e Locais distinguem-se pelo selo de origem.
-- **Leitor:** folha sem quebra de linha, a uma ou duas colunas. O indicador de transposição muda para âmbar quando o deslocamento não é zero; o valor em semitons continua explícito. «Acordes» alterna uma barra acima da folha que começa fechada em cada cifra. A barra mostra os acordes distintos da cifra no tom atual, por ordem de aparição. Os diagramas usam a afinação padrão, mostram as casas e distinguem cordas soltas das que não se tocam.
+- **Leitor:** folha sem quebra de linha, a uma ou duas colunas. «Acordes» alterna uma barra acima da folha que começa fechada em cada cifra. A barra mostra os acordes distintos da cifra no tom atual, por ordem de aparição. Os diagramas usam a afinação padrão, mostram as casas e distinguem cordas soltas das que não se tocam.
+- **Seletor de tom:** o botão central mostra o tom atual, com fundo âmbar quando há transposição. A grelha abre acima do rodapé no telefone ou abaixo da barra no iPad. O destino escolhido aplica-se imediatamente e fecha o painel. As etiquetas «Original» e «Atual» distinguem os estados; o tom original selecionado conserva «Original» e o preenchimento do estado ativo. Sem tom declarado, o botão mostra os semitons e o painel oferece «Voltar a 0». Os ajustes de meio tom e de um tom ficam na barra.
 - **Criação, captura e edição:** cartões tracejados para imagens (escolher ou fotografar) e PDFs, seguidos de «Criar manualmente» com contorno contínuo. A criação manual abre o editor vazio com artista, título e cifra obrigatórios. A pré-visualização da imagem e o editor ficam em superfícies separadas. A extração de PDF indica a página em processamento; o editor continua disponível se a extração falhar. Copiar e guardar ficam no cabeçalho; na criação, «Guardar no Drive» é uma opção adicional quando existe uma ligação e uma pasta selecionada.
 
 ## Do's and Don'ts

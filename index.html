@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.json?v=23">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png?v=23">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=23">
-  <link rel="stylesheet" href="./styles.css?v=37">
+  <link rel="stylesheet" href="./styles.css?v=38">
 </head>
 <body data-mode="list">
   <header id="app-header" class="app-header">
@@ -141,15 +141,26 @@
         </div>
       </div>
       <div class="toolbar-controls">
-      <div class="toolbar-transpose">
-        <div class="control-group transpose-group" role="group" aria-label="Deslocamento em semitons">
-          <button type="button" id="btn-down-full" class="btn btn-compact" title="Descer 1 tom (2 semitons)" aria-label="Descer 1 tom">−1</button>
-          <button type="button" id="btn-down-half" class="btn btn-compact" title="Descer meio tom (1 semitom)" aria-label="Descer meio tom">−½</button>
-          <span id="transpose-indicator" class="transpose-indicator" aria-live="polite" title="Deslocamento 0 semitons" aria-label="Deslocamento 0 semitons">0 st</span>
-          <button type="button" id="btn-up-half" class="btn btn-compact" title="Subir meio tom (1 semitom)" aria-label="Subir meio tom">+½</button>
-          <button type="button" id="btn-up-full" class="btn btn-compact" title="Subir 1 tom (2 semitons)" aria-label="Subir 1 tom">+1</button>
-          <button type="button" id="btn-reset" class="btn btn-compact btn-transpose-reset" title="Voltar ao tom original (sem deslocamento)" aria-label="Voltar ao tom original">Original</button>
+      <div class="transpose-tools">
+        <div class="toolbar-transpose">
+          <div class="control-group transpose-group" role="group" aria-label="Transposição da cifra">
+            <button type="button" id="btn-down-full" class="btn btn-compact" title="Descer 1 tom (2 semitons)" aria-label="Descer 1 tom">−1</button>
+            <button type="button" id="btn-down-half" class="btn btn-compact" title="Descer meio tom (1 semitom)" aria-label="Descer meio tom">−½</button>
+            <button type="button" id="btn-song-key" class="btn btn-compact btn-song-key" aria-expanded="false" aria-controls="song-key-panel">
+              <span id="transpose-indicator">0 st</span>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <button type="button" id="btn-up-half" class="btn btn-compact" title="Subir meio tom (1 semitom)" aria-label="Subir meio tom">+½</button>
+            <button type="button" id="btn-up-full" class="btn btn-compact" title="Subir 1 tom (2 semitons)" aria-label="Subir 1 tom">+1</button>
+          </div>
         </div>
+        <section id="song-key-panel" class="song-key-panel" aria-labelledby="song-key-title" hidden>
+          <h2 id="song-key-title">Escolher tom</h2>
+          <div id="song-key-choices" class="song-key-choices"></div>
+          <p id="song-key-unknown" class="song-key-unknown" hidden>A cifra não indica o tom original. Podes subir ou descer em relação ao original.</p>
+          <button type="button" id="btn-reset" class="btn btn-compact" hidden>Voltar a 0</button>
+        </section>
+        <span id="transpose-status" class="transpose-status" role="status"></span>
       </div>
       <div class="toolbar-reading">
         <div class="control-group font-group" role="group" aria-label="Tamanho da letra">
@@ -329,6 +340,7 @@
   <script src="./guitar-chords.js?v=36"></script>
   <!-- GIS pré-carregado para o popup de Ligar Drive não ser bloqueado no Chrome -->
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="./app.js?v=37"></script>
+  <script src="./song-key.js?v=38"></script>
+  <script src="./app.js?v=38"></script>
 </body>
 </html>
