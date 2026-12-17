@@ -74,6 +74,28 @@ test('voices the F#m11 and D9 from a copied chart and their transposed equivalen
   }
 });
 
+test('keeps the selected chord in the current key even when enharmonic names merge', () => {
+  const chords = ['C#', 'Db', 'F#m11', 'C/E'];
+  const labels = { 'C#': 'D', Db: 'D', 'F#m11': 'Gm11', 'C/E': 'C#/F' };
+  const shifted = guitar.songChoices(chords, (original) => labels[original], 'F#m11');
+  assert.deepEqual(shifted.choices.map(({ label }) => label), ['D', 'Gm11', 'C#/F']);
+  assert.equal(shifted.selected.label, 'Gm11');
+
+  const alias = guitar.songChoices(chords, (original) => labels[original], 'Db');
+  assert.equal(alias.selected.label, 'D');
+  const reset = guitar.songChoices(chords, (original) => original, alias.selectedOriginal);
+  assert.equal(reset.selected.label, 'Db');
+});
+
+test('selects only a chord available in the song', () => {
+  const choices = guitar.songChoices(['C/E'], () => 'B/Eb', 'F#m11');
+  assert.equal(choices.selectedOriginal, 'C/E');
+  assert.equal(choices.selected.label, 'B/Eb');
+  const empty = guitar.songChoices([], () => assert.fail('no chords to transpose'), 'C/E');
+  assert.equal(empty.selectedOriginal, '');
+  assert.equal(empty.selected, undefined);
+});
+
 test('does not silently substitute a different chord for an unknown formula', () => {
   assert.equal(guitar.harmony(chord(0, '123')), null);
   assert.deepEqual(guitar.voicings(chord(0, '123')), []);
