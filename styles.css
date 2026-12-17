@@ -1341,6 +1341,11 @@ body[data-mode="import"] .header-list-chrome {
   color: var(--text-muted);
 }
 
+.song-body .song-reference {
+  color: var(--chord);
+  white-space: normal;
+}
+
 /* —— Import / OCR —— */
 .import-panel {
   margin: 0 auto;
