@@ -302,6 +302,7 @@
     view: 'list',
     currentId: null,
     transpose: 0,
+    songFullscreen: false,
     fontSize: FONT_DEFAULT,
     twoColumns: false,
     searchQuery: '',
@@ -378,6 +379,10 @@
     el.btnBack = document.getElementById('btn-back');
     el.songTitleBar = document.getElementById('song-title');
     el.songArtist = document.getElementById('song-artist');
+    el.btnSongFullscreen = document.getElementById('btn-song-fullscreen');
+    el.btnExitSongFullscreen = document.getElementById('btn-exit-song-fullscreen');
+    el.songFullscreenBar = document.getElementById('song-fullscreen-bar');
+    el.songFullscreenTitle = document.getElementById('song-fullscreen-title');
     el.songSource = document.getElementById('song-source');
     el.btnDownFull = document.getElementById('btn-down-full');
     el.btnDownHalf = document.getElementById('btn-down-half');
@@ -474,6 +479,7 @@
 
   function setAppMode(mode) {
     document.body.setAttribute('data-mode', mode);
+    setSongFullscreen(false, false);
     closeSongKeyPanel(false);
     el.transposeStatus.textContent = '';
     if (mode !== 'list') {
@@ -2210,31 +2216,64 @@
     el.btnGuitar.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
-  function guitarReadingPosition() {
+  function songReadingPosition() {
     var offset = el.appHeader.getBoundingClientRect().bottom - el.songBody.getBoundingClientRect().top;
     var lineHeight = parseFloat(window.getComputedStyle(el.songBody).lineHeight);
     // Inside the sheet, anchor to a line so font-size changes don't lose the verse.
-    return { offset: offset, lineHeight: lineHeight };
+    return { offset: offset, lineHeight: lineHeight, atTop: window.pageYOffset <= 0 };
+  }
+
+  function restoreSongReadingPosition(anchor) {
+    if (anchor.atTop) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    var after = songReadingPosition();
+    var target = anchor.offset < 0 ? anchor.offset : anchor.offset / anchor.lineHeight * after.lineHeight;
+    window.scrollBy(0, target - after.offset);
+  }
+
+  function setSongFullscreen(active, preserveReading) {
+    if (active === state.songFullscreen || (active && state.view !== 'song')) return;
+    var anchor = preserveReading ? songReadingPosition() : null;
+    var left = el.songBody.scrollLeft;
+    var right = el.songBodyCol2.scrollLeft;
+    if (active && !el.guitarPanel.hidden) {
+      if (anchor && anchor.offset < anchor.lineHeight && guitarReadingAnchor) anchor = guitarReadingAnchor;
+      setGuitarPanelOpen(false);
+      guitarReadingAnchor = null;
+    }
+    closeSongKeyPanel(false);
+    closeSongMorePanel();
+    state.songFullscreen = active;
+    el.songToolbar.hidden = active || state.view !== 'song';
+    el.songFullscreenBar.hidden = !active;
+    document.body.classList.toggle('is-song-fullscreen', active);
+    if (active) {
+      el.songFullscreenTitle.textContent = el.songTitleBar.textContent;
+    }
+    if (anchor) {
+      (active ? el.btnExitSongFullscreen : el.btnSongFullscreen).focus();
+      el.songBody.scrollLeft = left;
+      el.songBodyCol2.scrollLeft = right;
+      restoreSongReadingPosition(anchor);
+    }
   }
 
   function toggleGuitarPanel() {
     if (!el.guitarPanel.hidden) {
-      var current = guitarReadingPosition();
+      var current = songReadingPosition();
       // Scrolling only the panel should return to the saved verse. Once the
       // reader has moved into the sheet, keep their new reading position.
       var anchor = current.offset >= current.lineHeight ? current : guitarReadingAnchor;
       setGuitarPanelOpen(false);
       guitarReadingAnchor = null;
-      if (anchor) {
-        var after = guitarReadingPosition();
-        var target = anchor.offset < 0 ? anchor.offset : anchor.offset / anchor.lineHeight * after.lineHeight;
-        window.scrollBy(0, target - after.offset);
-      }
+      if (anchor) restoreSongReadingPosition(anchor);
       return;
     }
     var cifra = findCifraById(state.currentId);
     if (!cifra) return;
-    guitarReadingAnchor = guitarReadingPosition();
+    guitarReadingAnchor = songReadingPosition();
     setGuitarPanelOpen(true);
     var lines = getSheetContent(cifra).split('\n');
     var key = songKey.findDeclared(lines, parseChord);
@@ -3593,6 +3632,12 @@
     });
     el.btnColumns.addEventListener('click', toggleTwoColumns);
     el.btnGuitar.addEventListener('click', toggleGuitarPanel);
+    el.btnSongFullscreen.addEventListener('click', function () {
+      setSongFullscreen(true, true);
+    });
+    el.btnExitSongFullscreen.addEventListener('click', function () {
+      setSongFullscreen(false, true);
+    });
     window.addEventListener('resize', updateGuitarScrollHint);
     el.btnGuitarNext.addEventListener('click', function () {
       guitarShapeIndex = (guitarShapeIndex + 1) % guitarShapes.length;
@@ -3800,6 +3845,8 @@
         el.btnSongMore.focus();
       } else if (!el.songKeyPanel.hidden) {
         closeSongKeyPanel(true);
+      } else if (state.songFullscreen) {
+        setSongFullscreen(false, true);
       } else {
         return;
       }
