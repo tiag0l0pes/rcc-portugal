@@ -1723,8 +1723,15 @@
     return isLocalCifra(cifra) ? 'local' : (isDriveCifra(cifra) ? 'drive' : 'catalog');
   }
 
+  function normalizeSheetForReading(content) {
+    // Text copied from a web chart can carry invisible characters before
+    // chords or non-breaking spaces between them. Keep one column per space.
+    return String(content || '').replace(/\r\n?/g, '\n')
+      .replace(/[\u200B\uFEFF]/g, '').replace(/[\u00A0\u202F]/g, ' ');
+  }
+
   function getDeclaredKey(content) {
-    var lines = String(content || '').split('\n', 8);
+    var lines = normalizeSheetForReading(content).split('\n', 8);
     for (var i = 0; i < lines.length; i++) {
       var match = /^\s*Tom:\s*(\S+)\s*$/i.exec(lines[i]);
       if (match && isChordTokenText(match[1])) {
@@ -1987,17 +1994,19 @@
   }
 
   function getSheetContent(cifra) {
-    var content = String(cifra.content || '');
+    var content = normalizeSheetForReading(cifra.content);
     /* Só retirar metadados redundantes — nunca mexer no texto guardado. */
-    var header = /^[ \t]*([^\r\n]+)\r?\n(?:[ \t]*\r?\n)*/.exec(content);
-    if (!header || !cifra.artist || !cifra.title) {
-      return content;
+    var header = /^[ \t]*([^\n]+)\n(?:[ \t]*\n)*/.exec(content);
+    if (header && cifra.artist && cifra.title) {
+      var normalizeHeader = function (text) {
+        return text.replace(/\s+[-–—]\s+/g, ' — ').trim().toLowerCase();
+      };
+      if (normalizeHeader(header[1]) === normalizeHeader(cifra.artist + ' — ' + cifra.title)) {
+        content = content.slice(header[0].length);
+      }
     }
-    var normalizeHeader = function (text) {
-      return text.replace(/\s+[-–—]\s+/g, ' — ').trim().toLowerCase();
-    };
-    return normalizeHeader(header[1]) === normalizeHeader(cifra.artist + ' — ' + cifra.title)
-      ? content.slice(header[0].length) : content;
+    /* A cópia da vista inteira pode incluir os quatro controlos do leitor. */
+    return content.replace(/^(?:[ \t]*\n)*[ \t]*A[−-][ \t]*\n[ \t]*A\+[ \t]*\n[ \t]*Colunas[ \t]*\n[ \t]*Acordes[ \t]*\n(?=[ \t]*Tom:)/i, '');
   }
 
   function collectSongChords(lines) {
