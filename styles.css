@@ -1377,6 +1377,10 @@ body[data-mode="import"] .header-list-chrome {
   font-size: 1.0625rem;
 }
 
+.guitar-scroll-hint {
+  display: none;
+}
+
 .guitar-tuning {
   margin: 0 0 12px;
   color: var(--text-muted);
@@ -1416,6 +1420,7 @@ body[data-mode="import"] .header-list-chrome {
 }
 
 #guitar-diagram-title {
+  min-width: 0;
   margin-right: 8px;
   overflow-wrap: break-word;
   font-family: var(--font-mono);
@@ -1444,6 +1449,85 @@ body[data-mode="import"] .header-list-chrome {
 
 .guitar-legend {
   margin: 0 0 6px;
+}
+
+@media (max-width: 639px) {
+  .guitar-panel {
+    display: block;
+    padding: 10px;
+  }
+
+  .guitar-controls {
+    padding-right: 0;
+  }
+
+  .guitar-controls-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+
+  .guitar-scroll-hint {
+    display: block;
+    margin: 0 0 4px 8px;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+  }
+
+  .guitar-scroll-hint svg {
+    vertical-align: middle;
+  }
+
+  .guitar-tuning {
+    /* A afinação continua indicada nas cordas do diagrama. */
+    display: none;
+  }
+
+  .guitar-choices {
+    flex-wrap: nowrap;
+    max-height: none;
+    overflow: auto;
+  }
+
+  .guitar-choices .btn {
+    flex: 0 0 auto;
+  }
+
+  .guitar-diagram {
+    display: grid;
+    grid-template-columns: minmax(0, 134px) minmax(0, 1fr);
+    grid-template-areas: "drawing heading" "drawing legend" "drawing next";
+    align-items: center;
+    margin-top: 6px;
+  }
+
+  .guitar-diagram-heading {
+    grid-area: heading;
+    align-self: end;
+    margin-left: 6px;
+  }
+
+  #guitar-diagram-drawing {
+    grid-area: drawing;
+    width: 100%;
+    height: auto;
+  }
+
+  .guitar-legend {
+    grid-area: legend;
+    margin: 2px 0 2px 6px;
+  }
+
+  #btn-guitar-next {
+    grid-area: next;
+    justify-self: start;
+    align-self: start;
+    max-width: calc(100% - 6px);
+    margin-left: 6px;
+    padding-right: 7px;
+    padding-left: 7px;
+  }
 }
 
 /* —— Import / OCR —— */

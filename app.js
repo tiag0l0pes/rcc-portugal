@@ -336,12 +336,13 @@
   var guitarShapes = [];
   var guitarShapeIndex = 0;
   var guitarOriginalChord = '';
-  var guitarReadingScroll = 0;
+  var guitarReadingAnchor = null;
 
   /* —— DOM —— */
   var el = {};
 
   function cacheDom() {
+    el.appHeader = document.getElementById('app-header');
     el.appTitle = document.getElementById('app-title');
     el.btnTheme = document.getElementById('btn-theme');
     el.btnSources = document.getElementById('btn-sources');
@@ -416,6 +417,7 @@
     el.btnGuitar = document.getElementById('btn-guitar');
     el.guitarPanel = document.getElementById('guitar-panel');
     el.guitarChoices = document.getElementById('guitar-choices');
+    el.guitarScrollHint = document.getElementById('guitar-scroll-hint');
     el.guitarStatus = document.getElementById('guitar-status');
     el.guitarDiagram = document.getElementById('guitar-diagram');
     el.guitarDiagramTitle = document.getElementById('guitar-diagram-title');
@@ -2116,6 +2118,23 @@
       el.guitarChoices.appendChild(button);
     });
     showGuitarChord(song.selected ? song.selected.label : '');
+    updateGuitarScrollHint();
+    /* Manter o acorde ativo na fila sem fazer a página saltar. */
+    var active = el.guitarChoices.querySelector('[aria-pressed="true"]');
+    if (active && !el.guitarScrollHint.hidden) {
+      var strip = el.guitarChoices.getBoundingClientRect();
+      var choice = active.getBoundingClientRect();
+      if (choice.left < strip.left) {
+        el.guitarChoices.scrollLeft += choice.left - strip.left - 2;
+      } else if (choice.right > strip.right) {
+        el.guitarChoices.scrollLeft += choice.right - strip.right + 6;
+      }
+    }
+  }
+
+  function updateGuitarScrollHint() {
+    el.guitarScrollHint.hidden = !window.matchMedia('(max-width: 639px)').matches ||
+      el.guitarChoices.scrollWidth <= el.guitarChoices.clientWidth;
   }
 
   function setGuitarPanelOpen(open) {
@@ -2123,18 +2142,35 @@
     el.btnGuitar.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
+  function guitarReadingPosition() {
+    var offset = el.appHeader.getBoundingClientRect().bottom - el.songBody.getBoundingClientRect().top;
+    var lineHeight = parseFloat(window.getComputedStyle(el.songBody).lineHeight);
+    // Inside the sheet, anchor to a line so font-size changes don't lose the verse.
+    return { offset: offset, lineHeight: lineHeight };
+  }
+
   function toggleGuitarPanel() {
     if (!el.guitarPanel.hidden) {
+      var current = guitarReadingPosition();
+      // Scrolling only the panel should return to the saved verse. Once the
+      // reader has moved into the sheet, keep their new reading position.
+      var anchor = current.offset >= current.lineHeight ? current : guitarReadingAnchor;
       setGuitarPanelOpen(false);
-      if (window.pageYOffset === 0 && guitarReadingScroll) window.scrollTo(0, guitarReadingScroll);
+      guitarReadingAnchor = null;
+      if (anchor) {
+        var after = guitarReadingPosition();
+        var target = anchor.offset < 0 ? anchor.offset : anchor.offset / anchor.lineHeight * after.lineHeight;
+        window.scrollBy(0, target - after.offset);
+      }
       return;
     }
     var cifra = findCifraById(state.currentId);
     if (!cifra) return;
-    guitarReadingScroll = window.pageYOffset;
+    guitarReadingAnchor = guitarReadingPosition();
     setGuitarPanelOpen(true);
     updateGuitarChoices(getSheetContent(cifra).split('\n'), state.transpose);
-    if (guitarReadingScroll) window.scrollTo(0, 0);
+    var distance = el.guitarPanel.getBoundingClientRect().top - el.appHeader.getBoundingClientRect().bottom;
+    if (distance < 0 || distance > 24) window.scrollBy(0, distance - 12);
   }
 
   function renderSongBody() {
@@ -2213,6 +2249,7 @@
     closeSongMorePanel();
     setGuitarPanelOpen(false);
     guitarOriginalChord = '';
+    guitarReadingAnchor = null;
     el.guitarChoices.textContent = '';
 
     el.listToolbar.hidden = true;
@@ -3489,6 +3526,7 @@
     });
     el.btnColumns.addEventListener('click', toggleTwoColumns);
     el.btnGuitar.addEventListener('click', toggleGuitarPanel);
+    window.addEventListener('resize', updateGuitarScrollHint);
     el.btnGuitarNext.addEventListener('click', function () {
       guitarShapeIndex = (guitarShapeIndex + 1) % guitarShapes.length;
       drawGuitarPosition();
