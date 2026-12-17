@@ -19,8 +19,9 @@
     if (!parsed) return null;
     var suffix = parsed.suffix.replace(/[(),]/g, '').replace(/\u266d/g, 'b').replace(/\u266f/g, '#')
       .replace(/[\u00b0\u00ba]/g, 'dim').replace(/\u00f8/g, 'm7b5')
-      .replace(/\u0394/g, 'maj').replace(/Maj/g, 'maj').replace(/^(m?)(7|9|11|13)M/, '$1maj$2')
-      .replace(/^(m?)7\+/, '$1maj7').replace(/^M/, 'maj').replace(/^6\/9/, '6add9')
+      .replace(/\u0394$/, 'maj7').replace(/\u0394/g, 'maj').replace(/Maj/g, 'maj').replace(/^(m?)(7|9|11|13)M/, '$1maj$2')
+      .replace(/^(m?7)\+(?=\d)/, '$1#').replace(/^(m?)7\+/, '$1maj7').replace(/^M/, 'maj')
+      .replace(/^(?:6\/9|69)/, '6add9').replace(/^7?alt$/, '7#5b9')
       .replace(/7\/4/, '7sus4').replace(/7\/(9|11|13)/, '7$1').replace(/5\+$/, '#5');
     var third = 4;
     var fifth = 7;

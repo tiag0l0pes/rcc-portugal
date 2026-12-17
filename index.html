@@ -210,8 +210,12 @@
       <section id="guitar-panel" class="guitar-panel" aria-labelledby="guitar-title" hidden>
         <div class="guitar-controls">
           <h2 id="guitar-title">Acordes na guitarra</h2>
+          <p class="guitar-tuning">Afinação padrão · Mi Lá Ré Sol Si Mi</p>
           <label for="guitar-select">Nesta cifra</label>
-          <select id="guitar-select" class="import-input"></select>
+          <div class="guitar-select-control">
+            <select id="guitar-select" class="import-input"></select>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
           <form id="guitar-form">
             <label for="guitar-input">Procurar outro acorde</label>
             <div class="guitar-search">

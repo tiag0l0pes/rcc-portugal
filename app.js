@@ -43,7 +43,7 @@
     'B': 11, 'Cb': 11
   };
 
-  var CHORD_SUFFIX_PIECE_RE = /^(maj|min|dim|aug|sus|add|omit|no|Maj|[mM0-9+°ºøΔb#♭♯-])/;
+  var CHORD_SUFFIX_PIECE_RE = /^(maj|min|dim|aug|sus|add|omit|no|alt|Maj|[mM0-9+°ºøΔb#♭♯-])/;
 
   /* Preferir bemóis quando o deslocamento global sugere tons "bemóis"
      (ex.: Bb, Eb, Ab, Db, Gb). Heurística: se o utilizador desceu tons,

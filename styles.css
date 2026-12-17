@@ -609,7 +609,8 @@ body[data-mode="import"] .header-list-chrome {
   font-size: 0.875rem;
 }
 
-.source-filter-control {
+.source-filter-control,
+.guitar-select-control {
   position: relative;
 }
 
@@ -624,7 +625,8 @@ body[data-mode="import"] .header-list-chrome {
   color: var(--accent);
 }
 
-.source-filter-control .icon {
+.source-filter-control .icon,
+.guitar-select-control .icon {
   position: absolute;
   top: 50%;
   right: 8px;
@@ -1373,8 +1375,14 @@ body[data-mode="import"] .header-list-chrome {
 }
 
 .guitar-controls h2 {
-  margin: 0 0 12px;
+  margin: 0 0 4px;
   font-size: 1.0625rem;
+}
+
+.guitar-tuning {
+  margin: 0 0 12px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
 }
 
 .guitar-controls label {
@@ -1382,6 +1390,14 @@ body[data-mode="import"] .header-list-chrome {
   margin-bottom: 4px;
   color: var(--text-muted);
   font-size: 0.875rem;
+}
+
+.guitar-select-control select {
+  padding-right: 32px;
+}
+
+.guitar-select-control .icon {
+  color: var(--text-muted);
 }
 
 .guitar-search {
