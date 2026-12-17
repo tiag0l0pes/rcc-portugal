@@ -2087,6 +2087,11 @@
     var selected = el.guitarSelect.selectedIndex;
     var chords = collectSongChords(lines);
     el.guitarSelect.textContent = '';
+    var placeholder = document.createElement('option');
+    placeholder.disabled = true;
+    placeholder.value = '';
+    placeholder.textContent = chords.length ? 'Escolher acorde da cifra' : 'Sem acordes detetados';
+    el.guitarSelect.appendChild(placeholder);
     chords.forEach(function (chord) {
       var option = document.createElement('option');
       option.value = chord;
@@ -2094,16 +2099,8 @@
       el.guitarSelect.appendChild(option);
     });
     el.guitarSelect.disabled = !chords.length;
-    if (!chords.length) {
-      var empty = document.createElement('option');
-      empty.value = '';
-      empty.textContent = 'Sem acordes detetados';
-      el.guitarSelect.appendChild(empty);
-    } else if (guitarLookup) {
-      el.guitarSelect.selectedIndex = -1;
-    } else {
-      el.guitarSelect.selectedIndex = Math.max(0, Math.min(selected, chords.length - 1));
-    }
+    el.guitarSelect.selectedIndex = !chords.length || guitarLookup ? 0 :
+      Math.max(1, Math.min(selected, chords.length));
     if (!guitarLookup) showGuitarChord(el.guitarSelect.value);
   }
 
@@ -3490,8 +3487,8 @@
       if (label.charAt(0) === '(' && closingParen(label, 0) === label.length - 1) label = label.slice(1, -1);
       label = label.charAt(0).toUpperCase() + label.slice(1);
       guitarLookup = !!label;
-      if (guitarLookup) el.guitarSelect.selectedIndex = -1;
-      else if (el.guitarSelect.selectedIndex < 0) el.guitarSelect.selectedIndex = 0;
+      if (guitarLookup) el.guitarSelect.selectedIndex = 0;
+      else if (el.guitarSelect.selectedIndex < 1 && el.guitarSelect.options.length > 1) el.guitarSelect.selectedIndex = 1;
       showGuitarChord(label || el.guitarSelect.value);
     });
     el.btnGuitarNext.addEventListener('click', function () {

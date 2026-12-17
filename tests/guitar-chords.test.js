@@ -39,6 +39,8 @@ test('distinguishes dominant, major and minor sevenths, ninths and added ninths'
   assertShapes(chord(0, '7M'), [0, 4, 11]);
   assertShapes(chord(0, 'maj7'), [0, 4, 11]);
   assertShapes(chord(0, 'm7'), [0, 3, 10]);
+  assertShapes(chord(0, 'm7M'), [0, 3, 11]);
+  assertShapes(chord(0, 'Δ'), [0, 4, 11]);
   assertShapes(chord(0, '9'), [0, 4, 10, 2]);
   assertShapes(chord(0, '7/9'), [0, 4, 10, 2]);
   assertShapes(chord(0, 'm9'), [0, 3, 10, 2]);
@@ -55,6 +57,7 @@ test('generates suspensions, diminished and augmented chords and higher or alter
   assertShapes(chord(0, '+'), [0, 4, 8]);
   assertShapes(chord(0, '7(b9)'), [0, 4, 10, 1]);
   assertShapes(chord(0, '7(#9)'), [0, 4, 10, 3]);
+  assertShapes(chord(0, '7alt'), [0, 4, 8, 10, 1]);
   assertShapes(chord(0, '11'), [0, 4, 10, 5]);
   assertShapes(chord(0, '13'), [0, 4, 10, 9]);
 });
